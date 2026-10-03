@@ -1,11 +1,16 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from campus.auth.routes import build_router
 from campus.auth.telegram import InvalidTelegramData, TelegramUser, validate_init_data
 from campus.config import Settings
 from campus.db import make_engine
@@ -28,8 +33,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine.dispose()
 
     app = FastAPI(
-        title="Campus Match API",
-        version="0.1.0",
+        title="MSMA API",
+        version="0.2.0",
         lifespan=lifespan,
         docs_url="/docs" if settings.environment == "development" else None,
         redoc_url=None,
@@ -45,7 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health/live")
     def live():
-        return {"status": "ok", "version": "0.1.0"}
+        return {"status": "ok", "version": "0.2.0"}
 
     @app.get("/health/ready")
     def ready():
@@ -54,7 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 revision = connection.execute(
                     text("SELECT version_num FROM alembic_version")
                 ).scalar()
-                if revision != "0001":
+                if revision != "0002":
                     raise HTTPException(503, "Database migration required")
         except SQLAlchemyError:
             raise HTTPException(503, "Database unavailable or not migrated") from None
@@ -70,4 +75,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except InvalidTelegramData:
             raise HTTPException(401, "Invalid or expired Telegram credentials") from None
 
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        # Do not reflect credentials, dates of birth or profile contents in errors.
+        return JSONResponse(status_code=422, content={"detail": "Check the submitted fields"})
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_error(request: Request, exc: SQLAlchemyError):
+        return JSONResponse(status_code=503, content={"detail": "Service temporarily unavailable"})
+
+    app.include_router(build_router(engine, settings))
+    frontend = Path(__file__).resolve().parents[2] / "web" / "dist"
+    if frontend.is_dir():
+        app.mount("/", StaticFiles(directory=frontend, html=True), name="miniapp")
     return app

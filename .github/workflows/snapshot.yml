@@ -1,0 +1,18 @@
+name: Version snapshot
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive exact version
+        run: git archive --format=zip --output=campus-match.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-${{ github.ref_name }}
+          path: campus-match.zip
+          retention-days: 90

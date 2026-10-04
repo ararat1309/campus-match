@@ -50,7 +50,8 @@ class Profile(Base):
     __tablename__ = "profiles"
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
     display_name: Mapped[str] = mapped_column(String(60))
-    birth_date: Mapped[date] = mapped_column(Date)
+    birth_date: Mapped[date | None] = mapped_column(Date)
+    age: Mapped[int | None]
     university_name: Mapped[str] = mapped_column(String(150))
     course: Mapped[int]
     bio: Mapped[str] = mapped_column(String(500))

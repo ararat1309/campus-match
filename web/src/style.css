@@ -428,7 +428,7 @@ legend {
   opacity: 0;
 }
 .choice:focus-within {
-  outline: 2px solid #e95634;
+  outline: 2px solid #245446;
   outline-offset: 2px;
 }
 .choice.selected {
@@ -611,4 +611,292 @@ legend {
   * {
     transition: none !important;
   }
+}
+
+/* Original architectural identity: campus tower and a quiet collegiate palette. */
+:root {
+  --orange: #245446;
+  color: #223d34;
+}
+.brand {
+  font-family: Georgia, serif;
+  font-size: 27px;
+  letter-spacing: 1px;
+  color: #245446;
+  gap: 10px;
+}
+.brand-building {
+  width: 48px;
+  height: 48px;
+}
+.beta > span {
+  background: #245446;
+}
+.university-art {
+  position: relative;
+  min-height: 294px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 25px 0;
+  background: #eeeade;
+  border: 1px solid #d9d3c3;
+  border-radius: 140px 140px 12px 12px;
+  overflow: hidden;
+}
+.art-kicker {
+  font-size: 8px;
+  letter-spacing: 1.7px;
+  margin: 22px 0 12px;
+  color: #666c5d;
+}
+.seal {
+  border: 1px solid #a5ad98;
+  border-radius: 50%;
+  width: 188px;
+  height: 188px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  outline: 1px solid #bcc1ad;
+  outline-offset: 5px;
+}
+.hero-building {
+  width: 116px;
+  height: 116px;
+  color: #245446;
+  --paper: #eeeade;
+}
+.seal-top,
+.seal-bottom {
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: #245446;
+}
+.campus-coordinate {
+  margin-top: 15px;
+  font-size: 8px;
+  letter-spacing: 1.8px;
+  color: #737a68;
+}
+.campus-postscript {
+  font:
+    italic 17px Georgia,
+    serif;
+  margin: 10px 0 18px;
+}
+.progress {
+  grid-template-columns: repeat(4, 1fr);
+}
+.university-picker {
+  position: relative;
+  margin-bottom: 24px;
+}
+.university-picker > label {
+  margin-bottom: 9px;
+}
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #fffef9;
+  border: 1px solid #d7d6ca;
+  border-radius: 12px;
+  padding-left: 14px;
+}
+.search-field input {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.search-field > svg {
+  flex-shrink: 0;
+  color: #68776b;
+}
+.university-results {
+  background: #fffef9;
+  border: 1px solid #d7d6ca;
+  border-radius: 12px;
+  margin-top: 7px;
+  padding: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.result-caption {
+  font-size: 9px;
+  color: #798073;
+  letter-spacing: 1.2px;
+  padding: 8px;
+}
+.university-results button {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  text-align: left;
+  background: transparent;
+  color: inherit;
+  padding: 11px 9px;
+}
+.university-results button:hover,
+.university-results button.highlighted {
+  background: #e9eee3;
+}
+.university-results strong {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.university-results button span {
+  display: block;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #697369;
+}
+.selected-university {
+  font-size: 12px;
+  color: #245446;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.photo-slot,
+.photo-add,
+.photo-empty {
+  position: relative;
+  aspect-ratio: 3/4;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.photo-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-add,
+.photo-empty {
+  border: 1px dashed #bac4b7;
+  background: #edf0e7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  color: #245446;
+}
+.photo-add {
+  font-size: 10px;
+  gap: 10px;
+  text-align: center;
+  margin: 0;
+  cursor: pointer;
+}
+.photo-add input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.photo-add:focus-within {
+  outline: 2px solid #245446;
+  outline-offset: 3px;
+}
+.photo-empty {
+  border-style: solid;
+  opacity: 0.5;
+  font:
+    24px Georgia,
+    serif;
+}
+.photo-remove {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  border: 0;
+  background: #fffdf1;
+  border-radius: 50%;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+}
+.photo-main,
+.photo-primary {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  right: 5px;
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 2px;
+  background: #fffdf1;
+  color: #245446;
+  font-size: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.photo-primary {
+  background: #245446;
+  color: white;
+}
+.profile-photos {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  margin: -8px -8px 22px;
+  border-radius: 18px;
+}
+.profile-photos img {
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  flex-shrink: 0;
+  scroll-snap-align: start;
+}
+.profile-card:has(.profile-photos) .avatar {
+  display: none;
+}
+.choice.selected {
+  background: #eaf0e6;
+  border-color: #245446;
+}
+.note {
+  background: #eaf0e6;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+.photo-grid + .field-hint,
+.university-picker .field-hint {
+  margin-top: 12px;
+}
+.step-nav {
+  gap: 16px;
+}
+.step-nav span:last-child {
+  white-space: nowrap;
+}
+.step-nav span:nth-child(2) {
+  flex: 1;
+  text-align: center;
+}
+.profile-screen h1,
+.profile-card h2,
+.school {
+  overflow-wrap: anywhere;
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowUpRight,
@@ -19,10 +19,14 @@ import "@fontsource/golos-text/600.css";
 import "@fontsource/golos-text/700.css";
 import "@fontsource/golos-text/800.css";
 import "./style.css";
+import { CampusMark } from "./CampusMark";
+import { UniversityPicker } from "./UniversityPicker";
+import { PhotoPicker, type Photo } from "./PhotoPicker";
 
 type Profile = {
   display_name: string;
-  birth_date: string;
+  age: number | "";
+  birth_date?: string | null;
   university_name: string;
   course: number;
   bio: string;
@@ -30,7 +34,7 @@ type Profile = {
 };
 const empty: Profile = {
   display_name: "",
-  birth_date: "",
+  age: "",
   university_name: "",
   course: 1,
   bio: "",
@@ -42,12 +46,25 @@ const preview =
 function editable(p: Profile): Profile {
   return {
     display_name: p.display_name,
-    birth_date: p.birth_date,
+    age: p.age || (p.birth_date ? ageFromBirth(p.birth_date) : ""),
     university_name: p.university_name,
     course: p.course,
     bio: p.bio,
     intent: p.intent,
   };
+}
+function ageFromBirth(value: string) {
+  const today = new Date();
+  const birth = new Date(`${value}T00:00:00Z`);
+  return (
+    today.getUTCFullYear() -
+    birth.getUTCFullYear() -
+    Number(
+      today.getUTCMonth() < birth.getUTCMonth() ||
+        (today.getUTCMonth() === birth.getUTCMonth() &&
+          today.getUTCDate() < birth.getUTCDate()),
+    )
+  );
 }
 const labels = {
   dating: "Отношения",
@@ -89,6 +106,20 @@ function App() {
   const [error, setError] = useState("");
   const [adult, setAdult] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+  useEffect(
+    () => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.url)),
+    [],
+  );
+  function clearPhotos() {
+    photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
+    setPhotos([]);
+  }
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step, screen]);
   const tg = window.Telegram?.WebApp;
   useEffect(() => {
     tg?.ready();
@@ -134,21 +165,24 @@ function App() {
     event.preventDefault();
     setError("");
     if (step === 0) {
-      const today = new Date();
-      const birth = new Date(`${profile.birth_date}T00:00:00Z`);
-      let age = today.getUTCFullYear() - birth.getUTCFullYear();
       if (
-        today.getUTCMonth() < birth.getUTCMonth() ||
-        (today.getUTCMonth() === birth.getUTCMonth() &&
-          today.getUTCDate() < birth.getUTCDate())
-      )
-        age--;
-      if (!Number.isFinite(age) || age < 18 || age > 100) {
-        setError("Знакомства в MSMA доступны с 18 лет. Проверь дату рождения.");
+        !Number.isInteger(profile.age) ||
+        Number(profile.age) < 18 ||
+        Number(profile.age) > 100
+      ) {
+        setError("Знакомства в MSMA доступны с 18 лет. Проверь возраст.");
+        return;
+      }
+      if (!profile.display_name.trim()) {
+        setError("Укажи своё имя.");
         return;
       }
     }
-    if (step < 2) {
+    if (step === 1 && profile.university_name.trim().length < 2) {
+      setError("Выбери или укажи свой вуз.");
+      return;
+    }
+    if (step < 3) {
       setStep(step + 1);
       return;
     }
@@ -170,6 +204,7 @@ function App() {
     setError("");
     try {
       if (!preview) await request("/profile", "DELETE");
+      clearPhotos();
       setSaved(null);
       setProfile({ ...empty });
       setAdult(false);
@@ -187,6 +222,7 @@ function App() {
     try {
       if (!preview) await request("/auth/session", "DELETE");
       session = "";
+      clearPhotos();
       setSaved(null);
       setProfile({ ...empty });
       setAdult(false);
@@ -206,10 +242,8 @@ function App() {
           onClick={(e) => e.preventDefault()}
           aria-label="MSMA"
         >
-          <span className="brand-icon">m</span>
-          <span>
-            msma<span className="brand-dot">.</span>
-          </span>
+          <CampusMark className="brand-building" />
+          <span>MSMA</span>
         </a>
         <span className="beta">
           <span /> {preview ? "ДЕМО" : "РАННИЙ ДОСТУП"}
@@ -230,33 +264,15 @@ function App() {
             <br />
             Твоя история начинается в универе.
           </p>
-          <div className="campus-art" aria-hidden="true">
-            <div className="orbit orbit-one" />
-            <div className="orbit orbit-two" />
-            <span className="art-caption">
-              SAME CAMPUS.
-              <br />
-              NEW CONNECTIONS.
-            </span>
-            <div className="ticket ticket-back">
-              <span className="ticket-top">
-                ПОСЛЕ ПАР <Sparkles size={16} />
-              </span>
-              <div className="ticket-letter">М</div>
-              <span className="ticket-bottom">МОСКВА · ТВОЙ РИТМ</span>
+          <div className="university-art" aria-hidden="true">
+            <span className="art-kicker">ЗНАКОМСТВА МЕЖДУ ПАРАМИ</span>
+            <div className="seal">
+              <span className="seal-top">MOSCOW STATE</span>
+              <CampusMark className="hero-building" />
+              <span className="seal-bottom">MEET APP · МОСКВА</span>
             </div>
-            <div className="ticket ticket-front">
-              <span className="ticket-top">
-                ЕСТЬ КОНТАКТ <ArrowUpRight size={18} />
-              </span>
-              <div className="heart-mark">
-                <Heart size={65} strokeWidth={1.6} />
-              </div>
-              <span className="ticket-bottom">КОФЕ? ПРОГУЛКА? ЗНАКОМСТВО.</span>
-            </div>
-            <span className="spark spark-one">✳</span>
-            <span className="spark spark-two">✧</span>
-            <span className="art-sticker">начни с «привет»</span>
+            <span className="campus-coordinate">55°45′ N &nbsp; 37°37′ E</span>
+            <span className="campus-postscript">Встретимся после пар?</span>
           </div>
           <div className="promise">
             <div>
@@ -276,7 +292,7 @@ function App() {
             {busy
               ? "Подключаемся…"
               : preview
-                ? "Посмотреть анкету"
+                ? "Создать анкету"
                 : "Начать знакомство"}
             <ArrowRight size={21} />
           </button>
@@ -300,10 +316,10 @@ function App() {
               <ArrowLeft size={22} />
             </button>
             <span>ТВОЯ АНКЕТА</span>
-            <span>0{step + 1} / 03</span>
+            <span>0{step + 1} / 04</span>
           </div>
           <div className="progress">
-            {[0, 1, 2].map((i) => (
+            {[0, 1, 2, 3].map((i) => (
               <span key={i} className={i <= step ? "active" : ""} />
             ))}
           </div>
@@ -312,6 +328,7 @@ function App() {
               [
                 "Начнём\nс тебя.",
                 "Где проходят\nтвои будни?",
+                "Покажи\nсебя.",
                 "Есть о чём\nпоговорить.",
               ][step]
             }
@@ -321,6 +338,7 @@ function App() {
               [
                 "Несколько деталей, с которых начинается знакомство.",
                 "Укажи свой вуз. Подтверждение обучения добавим отдельно.",
+                "Твои фотографии — первое «привет».",
                 "Пара слов поможет найти повод написать тебе.",
               ][step]
             }
@@ -340,16 +358,26 @@ function App() {
                   />
                 </label>
                 <label>
-                  Дата рождения
+                  Сколько тебе лет
                   <input
                     required
-                    type="date"
-                    value={profile.birth_date}
-                    onChange={(e) => change("birth_date", e.target.value)}
+                    type="number"
+                    min={18}
+                    max={100}
+                    step={1}
+                    inputMode="numeric"
+                    placeholder="Например, 21"
+                    value={profile.age}
+                    onChange={(e) =>
+                      change(
+                        "age",
+                        e.target.value === "" ? "" : Number(e.target.value),
+                      )
+                    }
                   />
                 </label>
                 <p className="field-hint">
-                  Дата рождения видна только тебе. Сервис доступен с 18 лет.
+                  Сервис для совершеннолетних студентов — от 18 лет.
                 </p>
                 <label className="check-label">
                   <input
@@ -364,17 +392,10 @@ function App() {
             )}
             {step === 1 && (
               <>
-                <label>
-                  Университет
-                  <input
-                    required
-                    minLength={2}
-                    maxLength={150}
-                    placeholder="Полное название или сокращение"
-                    value={profile.university_name}
-                    onChange={(e) => change("university_name", e.target.value)}
-                  />
-                </label>
+                <UniversityPicker
+                  value={profile.university_name}
+                  onChange={(value) => change("university_name", value)}
+                />
                 <label>
                   Курс
                   <select
@@ -398,6 +419,13 @@ function App() {
               </>
             )}
             {step === 2 && (
+              <PhotoPicker
+                photos={photos}
+                setPhotos={setPhotos}
+                onError={setError}
+              />
+            )}
+            {step === 3 && (
               <>
                 <fieldset>
                   <legend>Что тебе интересно?</legend>
@@ -444,12 +472,12 @@ function App() {
             <button className="primary" type="submit" disabled={busy}>
               {busy
                 ? "Сохраняем…"
-                : step === 2
+                : step === 3
                   ? "Сохранить черновик"
                   : "Продолжить"}
               <ArrowRight size={21} />
             </button>
-            {step === 2 && (
+            {step === 3 && (
               <p className="footnote">
                 Черновик виден только тебе. Его можно изменить или удалить.
               </p>
@@ -468,13 +496,22 @@ function App() {
             <span className="orange">.</span>
           </h1>
           <div className="profile-card">
+            {photos.length > 0 && (
+              <div className="profile-photos">
+                {photos.map((p, i) => (
+                  <img key={p.id} src={p.url} alt={`Фото анкеты ${i + 1}`} />
+                ))}
+              </div>
+            )}
             <div className="avatar">
               {saved?.display_name.slice(0, 1).toUpperCase()}
             </div>
             <span className="draft-label">
               <ShieldCheck size={14} /> Личный черновик
             </span>
-            <h2>{saved?.display_name}</h2>
+            <h2>
+              {saved?.display_name}, {saved && editable(saved).age}
+            </h2>
             <p className="school">
               <GraduationCap size={18} />
               {saved?.university_name} · {saved?.course} курс
@@ -491,7 +528,10 @@ function App() {
               {preview
                 ? "Это демонстрация. Анкета не отправлена на сервер."
                 : "Черновик сохранён."}{" "}
-              Фото и публикация появятся на следующем этапе.
+              {photos.length
+                ? "Фото доступны только до обновления страницы. "
+                : ""}
+              Публикация откроется позже.
             </p>
           </div>
           <button

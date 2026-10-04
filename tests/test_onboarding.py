@@ -154,3 +154,30 @@ def test_validation_response_does_not_echo_private_input():
         response = client.post("/api/v1/auth/telegram/session", json={"init_data": ["SECRET"]})
         assert response.status_code == 422
         assert "SECRET" not in response.text
+
+
+@pytest.mark.parametrize("age", [17, 101, True, 20.5, "20"])
+def test_invalid_numeric_age(age):
+    with pytest.raises(ValidationError):
+        ProfileInput(**draft(birth_date=None, age=age))
+
+
+def test_profile_requires_age_or_birth_date():
+    with pytest.raises(ValidationError):
+        ProfileInput(**draft(birth_date=None))
+    with pytest.raises(ValidationError):
+        ProfileInput(**draft(age=18))
+    assert ProfileInput(**draft(birth_date=None, age=20)).age == 20
+
+
+@pytest.mark.integration
+def test_numeric_age_roundtrip_without_invented_birth_date(client):
+    owner, _ = login(client)
+    result = client.put("/api/v1/profile", headers=owner, json=draft(birth_date=None, age=21))
+    assert result.status_code == 200
+    assert result.json()["age"] == 21
+    assert result.json()["birth_date"] is None
+    result = client.get("/api/v1/profile", headers=owner)
+    assert result.json()["age"] == 21
+    assert result.json()["birth_date"] is None
+    assert client.delete("/api/v1/profile", headers=owner).status_code == 204

@@ -53,7 +53,23 @@ class Profile(Base):
     birth_date: Mapped[date | None] = mapped_column(Date)
     age: Mapped[int | None]
     university_name: Mapped[str] = mapped_column(String(150))
+    study_level: Mapped[str | None] = mapped_column(String(20))
     course: Mapped[int]
     bio: Mapped[str] = mapped_column(String(500))
     intent: Mapped[str] = mapped_column(String(20))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VerificationRequest(Base):
+    __tablename__ = "verification_requests"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    display_name: Mapped[str] = mapped_column(String(60))
+    university_name: Mapped[str] = mapped_column(String(150))
+    kind: Mapped[str] = mapped_column(String(30))
+    status: Mapped[str] = mapped_column(String(20))
+    document_key: Mapped[str | None] = mapped_column(String(40))
+    reason: Mapped[str] = mapped_column(String(250), default="", server_default="")
+    reviewer: Mapped[str | None] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

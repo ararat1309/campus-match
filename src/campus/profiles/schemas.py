@@ -14,6 +14,7 @@ class ProfileInput(BaseModel):
     birth_date: date | None = None
     age: int | None = Field(default=None, ge=18, le=100, strict=True)
     university_name: str = Field(min_length=2, max_length=150)
+    study_level: Literal["bachelor", "specialist", "master"] | None = None
     course: int = Field(ge=1, le=8, strict=True)
     bio: str = Field(default="", max_length=500)
     intent: Literal["dating", "friends", "open"] = "open"
@@ -27,6 +28,9 @@ class ProfileInput(BaseModel):
 
     @model_validator(mode="after")
     def require_age(self):
+        limits = {"bachelor": 4, "specialist": 5, "master": 2}
+        if self.study_level and self.course > limits[self.study_level]:
+            raise ValueError("Course does not match study level")
         if self.birth_date is None and self.age is None:
             raise ValueError("Age or date of birth required")
         if self.birth_date is not None and self.age is not None:

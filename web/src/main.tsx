@@ -1,41 +1,54 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  ArrowUpRight,
-  ArrowRight,
   ArrowLeft,
-  Heart,
-  GraduationCap,
-  ShieldCheck,
-  Sparkles,
+  ArrowRight,
   Check,
+  GraduationCap,
+  Heart,
   LogOut,
   Pencil,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import "@fontsource/golos-text/400.css";
 import "@fontsource/golos-text/500.css";
 import "@fontsource/golos-text/600.css";
 import "@fontsource/golos-text/700.css";
-import "@fontsource/golos-text/800.css";
 import "./style.css";
 import { CampusMark } from "./CampusMark";
 import { UniversityPicker } from "./UniversityPicker";
 import { PhotoPicker, type Photo } from "./PhotoPicker";
+import { ThemeToggle } from "./ThemeToggle";
+import {
+  VerificationPanel,
+  unverified,
+  type Verification,
+} from "./VerificationPanel";
+import { hasSession, request, setSession } from "./api";
 
+type Level = "bachelor" | "specialist" | "master";
 type Profile = {
   display_name: string;
   age: number | "";
   birth_date?: string | null;
   university_name: string;
+  study_level: Level;
   course: number;
   bio: string;
   intent: "dating" | "friends" | "open";
 };
+const levels: Record<Level, { label: string; courses: number }> = {
+  bachelor: { label: "Бакалавриат", courses: 4 },
+  specialist: { label: "Специалитет", courses: 5 },
+  master: { label: "Магистратура", courses: 2 },
+};
+const labels = { dating: "Отношения", friends: "Дружба", open: "Пока не знаю" };
 const empty: Profile = {
   display_name: "",
   age: "",
   university_name: "",
+  study_level: "bachelor",
   course: 1,
   bio: "",
   intent: "open",
@@ -44,527 +57,581 @@ const preview =
   import.meta.env.DEV &&
   new URLSearchParams(location.search).get("preview") === "1";
 function editable(p: Profile): Profile {
+  let age = p.age;
+  if (!age && p.birth_date) {
+    const born = new Date(p.birth_date);
+    const today = new Date();
+    age =
+      today.getUTCFullYear() -
+      born.getUTCFullYear() -
+      Number(
+        today.getUTCMonth() < born.getUTCMonth() ||
+          (today.getUTCMonth() === born.getUTCMonth() &&
+            today.getUTCDate() < born.getUTCDate()),
+      );
+  }
+  const level = p.study_level || "bachelor";
   return {
     display_name: p.display_name,
-    age: p.age || (p.birth_date ? ageFromBirth(p.birth_date) : ""),
+    age,
     university_name: p.university_name,
-    course: p.course,
+    study_level: level,
+    course: Math.min(p.course, levels[level].courses),
     bio: p.bio,
     intent: p.intent,
   };
 }
-function ageFromBirth(value: string) {
-  const today = new Date();
-  const birth = new Date(`${value}T00:00:00Z`);
-  return (
-    today.getUTCFullYear() -
-    birth.getUTCFullYear() -
-    Number(
-      today.getUTCMonth() < birth.getUTCMonth() ||
-        (today.getUTCMonth() === birth.getUTCMonth() &&
-          today.getUTCDate() < birth.getUTCDate()),
-    )
-  );
-}
-const labels = {
-  dating: "Отношения",
-  friends: "Дружба",
-  open: "Открыт(а) к знакомству",
-};
-let session = "";
-async function request(path: string, method = "GET", body?: unknown) {
-  const response = await fetch(`/api/v1${path}`, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(session ? { Authorization: `Bearer ${session}` } : {}),
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  if (!response.ok) {
-    const messages: Record<number, string> = {
-      401: "Сессия завершилась. Закрой и снова открой приложение в Telegram.",
-      409: "Этот вход уже использован. Закрой и снова открой приложение в Telegram.",
-      422: "Проверь поля анкеты. MSMA доступна с 18 лет.",
-      503: "Сервис пока не подключён. Попробуй немного позже.",
-    };
-    throw new Error(
-      messages[response.status] ||
-        "Не удалось сохранить изменения. Попробуй ещё раз.",
-    );
-  }
-  return response.status === 204 ? null : response.json();
-}
 function App() {
-  const [screen, setScreen] = useState<"welcome" | "form" | "profile">(
-    "welcome",
-  );
+  const [screen, setScreen] = useState<
+    "welcome" | "form" | "profile" | "discovery"
+  >("welcome");
   const [step, setStep] = useState(0);
   const [profile, setProfile] = useState<Profile>({ ...empty });
   const [saved, setSaved] = useState<Profile | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [adult, setAdult] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [verification, setVerification] = useState<Verification>(unverified);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const photosRef = useRef(photos);
   photosRef.current = photos;
-  useEffect(
-    () => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.url)),
-    [],
-  );
-  function clearPhotos() {
-    photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
-    setPhotos([]);
-  }
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [step, screen]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const tg = window.Telegram?.WebApp;
   useEffect(() => {
     tg?.ready();
     tg?.expand();
-    tg?.setHeaderColor?.("#f7f5ef");
-    tg?.setBackgroundColor?.("#f7f5ef");
   }, []);
+  useEffect(
+    () => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.url)),
+    [],
+  );
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    setError("");
+  }, [screen, step]);
   function change<K extends keyof Profile>(key: K, value: Profile[K]) {
     setProfile((p) => ({ ...p, [key]: value }));
     setError("");
   }
-  async function enter() {
+  async function action(work: () => Promise<void>) {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
-      if (!preview && !session) {
+      await work();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function clear() {
+    photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
+    setPhotos([]);
+    setProfile({ ...empty });
+    setSaved(null);
+    setVerification(unverified);
+    setConfirmDelete(false);
+    setScreen("welcome");
+  }
+  async function enter() {
+    await action(async () => {
+      if (!preview && !hasSession()) {
         if (!tg?.initData)
-          throw new Error(
-            "Открой MSMA из бота в Telegram. Здесь можно посмотреть стартовый экран.",
-          );
-        const result = await request("/auth/telegram/session", "POST", {
+          throw new Error("Открой MSMA через бота в Telegram.");
+        const auth = await request("/auth/telegram/session", "POST", {
           init_data: tg.initData,
         });
-        session = result.access_token;
-        setProfile((p) => ({ ...p, display_name: result.first_name }));
+        setSession(auth.access_token);
+        setProfile((p) => ({ ...p, display_name: auth.first_name }));
       }
       const existing = preview ? saved : await request("/profile");
+      const status = preview ? verification : await request("/verification");
+      setVerification(status);
       if (existing) {
-        setSaved(existing);
+        setSaved(editable(existing));
         setProfile(editable(existing));
-        setScreen("profile");
+        if (status.access_granted) setScreen("profile");
+        else {
+          setStep(existing.study_level ? 2 : 1);
+          setScreen("form");
+        }
       } else {
         setStep(0);
         setScreen("form");
       }
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
-  async function next(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function next(e: React.FormEvent) {
+    e.preventDefault();
     setError("");
     if (step === 0) {
       if (
+        !profile.display_name.trim() ||
         !Number.isInteger(profile.age) ||
         Number(profile.age) < 18 ||
         Number(profile.age) > 100
       ) {
-        setError("Знакомства в MSMA доступны с 18 лет. Проверь возраст.");
+        setError("Укажи имя и возраст от 18 до 100 лет.");
         return;
       }
-      if (!profile.display_name.trim()) {
-        setError("Укажи своё имя.");
-        return;
-      }
-    }
-    if (step === 1 && profile.university_name.trim().length < 2) {
-      setError("Выбери или укажи свой вуз.");
+      setStep(1);
       return;
     }
-    if (step < 3) {
-      setStep(step + 1);
+    if (step === 1) {
+      await action(async () => {
+        if (profile.university_name.trim().length < 2)
+          throw new Error("Выбери свой вуз или укажи полное название.");
+        let status = verification;
+        if (preview) {
+          if (
+            !saved ||
+            saved.display_name !== profile.display_name ||
+            saved.university_name !== profile.university_name
+          )
+            status = unverified;
+        } else {
+          await request("/profile", "PUT", profile);
+          status = await request("/verification");
+        }
+        setSaved({ ...profile });
+        setVerification(status);
+        setStep(2);
+      });
       return;
     }
-    setBusy(true);
-    try {
-      const result = preview
-        ? { ...profile }
-        : await request("/profile", "PUT", profile);
-      setSaved(result);
-      setScreen("profile");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
+    if (step === 3) {
+      setStep(4);
+      return;
     }
+    if (step === 4)
+      await action(async () => {
+        const status = preview ? verification : await request("/verification");
+        setVerification(status);
+        if (!status.access_granted) {
+          setStep(2);
+          return;
+        }
+        const result = preview
+          ? { ...profile }
+          : await request("/profile", "PUT", profile);
+        setSaved(editable(result));
+        setScreen("profile");
+      });
+  }
+  async function refresh() {
+    await action(async () => {
+      if (!preview) setVerification(await request("/verification"));
+    });
+  }
+  async function submit(kind: string, file: File) {
+    await action(async () => {
+      setVerification(
+        preview
+          ? { status: "pending", reason: "", access_granted: false }
+          : await request(
+              `/verification?kind=${encodeURIComponent(kind)}`,
+              "POST",
+              undefined,
+              file,
+            ),
+      );
+    });
+  }
+  async function withdraw() {
+    await action(async () => {
+      if (!preview) {
+        await request("/verification", "DELETE");
+        setVerification(await request("/verification"));
+      } else setVerification(unverified);
+    });
   }
   async function remove() {
-    setBusy(true);
-    setError("");
-    try {
+    await action(async () => {
       if (!preview) await request("/profile", "DELETE");
-      clearPhotos();
-      setSaved(null);
-      setProfile({ ...empty });
-      setAdult(false);
-      setConfirmDelete(false);
-      setScreen("welcome");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+      clear();
+    });
   }
   async function logout() {
-    setBusy(true);
-    setError("");
-    try {
+    await action(async () => {
       if (!preview) await request("/auth/session", "DELETE");
-      session = "";
-      clearPhotos();
-      setSaved(null);
-      setProfile({ ...empty });
-      setAdult(false);
-      setScreen("welcome");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+      setSession("");
+      clear();
+    });
   }
+  async function discover() {
+    await action(async () => {
+      const status = preview ? verification : await request("/verification");
+      setVerification(status);
+      if (!status.access_granted) {
+        setScreen("form");
+        setStep(2);
+        return;
+      }
+      if (!preview) await request("/discovery");
+      setScreen("discovery");
+    });
+  }
+  const titles = [
+    "Давай знакомиться",
+    "Твой университет",
+    "Подтверди обучение",
+    "Добавь фотографии",
+    "Пара слов о тебе",
+  ];
+  const intros = [
+    "Начнём с самого простого.",
+    "Найдём людей из твоего круга.",
+    "Чтобы здесь были только студенты.",
+    "Пусть знакомство начнётся с улыбки.",
+    "Подскажи, с чего начать разговор.",
+  ];
   return (
     <div className="app-shell">
       <header>
         <a
-          href="#"
           className="brand"
-          onClick={(e) => e.preventDefault()}
-          aria-label="MSMA"
+          href="#"
+          aria-label="MSMA — на главную"
+          onClick={(e) => {
+            e.preventDefault();
+            if (!busy) setScreen("welcome");
+          }}
         >
-          <CampusMark className="brand-building" />
+          <span className="brand-icon">
+            <CampusMark />
+          </span>
           <span>MSMA</span>
         </a>
-        <span className="beta">
-          <span /> {preview ? "ДЕМО" : "РАННИЙ ДОСТУП"}
-        </span>
+        <div className="header-actions">
+          {preview && <span className="demo-label">Демо</span>}
+          <ThemeToggle />
+        </div>
       </header>
       {screen === "welcome" ? (
         <main className="welcome">
-          <div className="eyebrow">
-            <span className="line" /> MOSCOW STATE MEET APP
-          </div>
+          <div className="eyebrow">ЗНАКОМСТВА ДЛЯ СТУДЕНТОВ</div>
           <h1>
-            Ближе, чем
+            Свои люди.
             <br />
-            кажется<span className="orange">.</span>
+            <span className="accent">Совсем рядом.</span>
           </h1>
           <p className="intro">
-            Новые люди. Знакомые места.
-            <br />
-            Твоя история начинается в универе.
+            Кофе после пар, общие планы
+            <br />и что-то большее.
           </p>
-          <div className="university-art" aria-hidden="true">
-            <span className="art-kicker">ЗНАКОМСТВА МЕЖДУ ПАРАМИ</span>
-            <div className="seal">
-              <span className="seal-top">MOSCOW STATE</span>
-              <CampusMark className="hero-building" />
-              <span className="seal-bottom">MEET APP · МОСКВА</span>
+          <div className="hero-art" aria-hidden="true">
+            <div className="hero-orbit" />
+            <div className="hero-emblem">
+              <CampusMark />
             </div>
-            <span className="campus-coordinate">55°45′ N &nbsp; 37°37′ E</span>
-            <span className="campus-postscript">Встретимся после пар?</span>
+            <span className="hero-heart">
+              <Heart fill="currentColor" size={28} />
+            </span>
+            <span className="hero-caption">Увидимся после пар</span>
           </div>
-          <div className="promise">
-            <div>
-              <GraduationCap size={19} />
-              <span>В твоём кругу</span>
-            </div>
-            <div>
-              <Heart size={18} />
-              <span>Без неловкости</span>
-            </div>
-            <div>
+          <div className="welcome-features">
+            <span>
+              <GraduationCap size={18} />
+              Вузы Москвы
+            </span>
+            <span>
               <ShieldCheck size={18} />
-              <span>В своём темпе</span>
-            </div>
+              Проверка студентов
+            </span>
           </div>
-          <button className="primary" onClick={enter} disabled={busy}>
-            {busy
-              ? "Подключаемся…"
-              : preview
-                ? "Создать анкету"
-                : "Начать знакомство"}
-            <ArrowRight size={21} />
+          <button className="primary" disabled={busy} onClick={enter}>
+            {busy ? "Открываем…" : saved ? "Продолжить" : "Начать знакомство"}
+            <ArrowRight size={20} />
           </button>
           <p className="footnote">
-            18+ · Сейчас можно создать личный черновик анкеты.
-            <br />
-            {preview
-              ? "Демо: данные не отправляются и исчезнут при обновлении."
-              : "Публикация и знакомства откроются позже."}
+            Для студентов от 18 лет.
+            {preview && (
+              <>
+                <br />
+                Предпросмотр: данные остаются на этой странице.
+              </>
+            )}
           </p>
         </main>
       ) : screen === "form" ? (
         <main className="form-screen">
           <div className="step-nav">
             <button
-              aria-label="Назад"
+              type="button"
               className="icon-button"
-              onClick={() => (step ? setStep(step - 1) : setScreen("welcome"))}
+              aria-label="Назад"
               disabled={busy}
+              onClick={() => (step ? setStep(step - 1) : setScreen("welcome"))}
             >
               <ArrowLeft size={22} />
             </button>
-            <span>ТВОЯ АНКЕТА</span>
-            <span>0{step + 1} / 04</span>
+            <span>Твоя анкета</span>
+            <span>{step + 1} из 5</span>
           </div>
-          <div className="progress">
-            {[0, 1, 2, 3].map((i) => (
+          <div className="progress" aria-label={`Шаг ${step + 1} из 5`}>
+            {[0, 1, 2, 3, 4].map((i) => (
               <span key={i} className={i <= step ? "active" : ""} />
             ))}
           </div>
-          <h1>
-            {
-              [
-                "Начнём\nс тебя.",
-                "Где проходят\nтвои будни?",
-                "Покажи\nсебя.",
-                "Есть о чём\nпоговорить.",
-              ][step]
-            }
-          </h1>
-          <p className="intro">
-            {
-              [
-                "Несколько деталей, с которых начинается знакомство.",
-                "Укажи свой вуз. Подтверждение обучения добавим отдельно.",
-                "Твои фотографии — первое «привет».",
-                "Пара слов поможет найти повод написать тебе.",
-              ][step]
-            }
-          </p>
-          <form onSubmit={next}>
-            {step === 0 && (
-              <>
-                <label>
-                  Как тебя зовут
-                  <input
-                    required
-                    maxLength={60}
-                    autoComplete="given-name"
-                    placeholder="Твоё имя"
-                    value={profile.display_name}
-                    onChange={(e) => change("display_name", e.target.value)}
-                  />
-                </label>
-                <label>
-                  Сколько тебе лет
-                  <input
-                    required
-                    type="number"
-                    min={18}
-                    max={100}
-                    step={1}
-                    inputMode="numeric"
-                    placeholder="Например, 21"
-                    value={profile.age}
-                    onChange={(e) =>
-                      change(
-                        "age",
-                        e.target.value === "" ? "" : Number(e.target.value),
-                      )
-                    }
-                  />
-                </label>
-                <p className="field-hint">
-                  Сервис для совершеннолетних студентов — от 18 лет.
-                </p>
-                <label className="check-label">
-                  <input
-                    required
-                    type="checkbox"
-                    checked={adult}
-                    onChange={(e) => setAdult(e.target.checked)}
-                  />
-                  <span>Мне исполнилось 18 лет</span>
-                </label>
-              </>
-            )}
-            {step === 1 && (
-              <>
-                <UniversityPicker
-                  value={profile.university_name}
-                  onChange={(value) => change("university_name", value)}
-                />
-                <label>
-                  Курс
-                  <select
-                    value={profile.course}
-                    onChange={(e) => change("course", Number(e.target.value))}
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                      <option key={n} value={n}>
-                        {n} курс
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="note">
-                  <ShieldCheck size={21} />
-                  <p>
-                    Указанный вуз пока не подтверждён. Мы не ставим отметку
-                    проверки автоматически.
-                  </p>
-                </div>
-              </>
-            )}
-            {step === 2 && (
-              <PhotoPicker
-                photos={photos}
-                setPhotos={setPhotos}
-                onError={setError}
-              />
-            )}
-            {step === 3 && (
-              <>
-                <fieldset>
-                  <legend>Что тебе интересно?</legend>
-                  {Object.entries(labels).map(([value, label]) => (
-                    <label
-                      className={
-                        "choice " + (profile.intent === value ? "selected" : "")
+          <h1>{titles[step]}</h1>
+          <p className="intro">{intros[step]}</p>
+          {step === 2 ? (
+            <VerificationPanel
+              value={verification}
+              busy={busy}
+              preview={preview}
+              onSubmit={submit}
+              onRefresh={refresh}
+              onWithdraw={withdraw}
+              onContinue={() => {
+                if (verification.access_granted) setStep(3);
+              }}
+              onError={setError}
+              onDemo={(status) => {
+                if (preview)
+                  setVerification({
+                    status,
+                    access_granted: status === "approved",
+                    reason:
+                      status === "rejected"
+                        ? "На фото не видно название вуза. Пришли более чёткое изображение."
+                        : "",
+                  });
+              }}
+            />
+          ) : (
+            <form onSubmit={next}>
+              {step === 0 && (
+                <>
+                  <label>
+                    Имя
+                    <input
+                      required
+                      maxLength={60}
+                      autoComplete="given-name"
+                      placeholder="Как тебя зовут?"
+                      value={profile.display_name}
+                      onChange={(e) => change("display_name", e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Возраст
+                    <input
+                      required
+                      type="number"
+                      min={18}
+                      max={100}
+                      step={1}
+                      inputMode="numeric"
+                      placeholder="Например, 21"
+                      value={profile.age}
+                      onChange={(e) =>
+                        change(
+                          "age",
+                          e.target.value === "" ? "" : Number(e.target.value),
+                        )
                       }
-                      key={value}
-                    >
-                      <input
-                        type="radio"
-                        name="intent"
-                        value={value}
-                        checked={profile.intent === value}
-                        onChange={() =>
-                          change("intent", value as Profile["intent"])
-                        }
-                      />
-                      {label}
-                      <span>
-                        {profile.intent === value ? (
-                          <Check size={17} />
-                        ) : (
-                          <span className="radio-circle" />
-                        )}
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-                <label>
-                  Немного о себе
-                  <textarea
-                    maxLength={500}
-                    rows={4}
-                    placeholder="Например: ищу компанию на выставки и спорю о лучшем кофе в Москве."
-                    value={profile.bio}
-                    onChange={(e) => change("bio", e.target.value)}
+                    />
+                  </label>
+                  <p className="field-hint">MSMA доступна с 18 лет.</p>
+                </>
+              )}
+              {step === 1 && (
+                <>
+                  <UniversityPicker
+                    value={profile.university_name}
+                    onChange={(value) => change("university_name", value)}
                   />
-                </label>
-                <span className="counter">{profile.bio.length} / 500</span>
-              </>
-            )}
-            <button className="primary" type="submit" disabled={busy}>
-              {busy
-                ? "Сохраняем…"
-                : step === 3
-                  ? "Сохранить черновик"
-                  : "Продолжить"}
-              <ArrowRight size={21} />
-            </button>
-            {step === 3 && (
-              <p className="footnote">
-                Черновик виден только тебе. Его можно изменить или удалить.
-              </p>
-            )}
-          </form>
+                  <fieldset>
+                    <legend>Уровень обучения</legend>
+                    <div className="level-options">
+                      {Object.entries(levels).map(([key, value]) => (
+                        <label
+                          key={key}
+                          className={
+                            profile.study_level === key ? "selected" : ""
+                          }
+                        >
+                          <input
+                            type="radio"
+                            name="study-level"
+                            checked={profile.study_level === key}
+                            onChange={() =>
+                              setProfile((p) => ({
+                                ...p,
+                                study_level: key as Level,
+                                course: Math.min(p.course, value.courses),
+                              }))
+                            }
+                          />
+                          {value.label}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <label>
+                    Курс
+                    <select
+                      value={profile.course}
+                      onChange={(e) => change("course", Number(e.target.value))}
+                    >
+                      {Array.from(
+                        { length: levels[profile.study_level].courses },
+                        (_, i) => (
+                          <option key={i + 1} value={i + 1}>
+                            {i + 1} курс
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                  <p className="field-hint">
+                    На следующем шаге подтвердим обучение.
+                  </p>
+                </>
+              )}
+              {step === 3 && (
+                <PhotoPicker
+                  photos={photos}
+                  setPhotos={setPhotos}
+                  onError={setError}
+                />
+              )}
+              {step === 4 && (
+                <>
+                  <fieldset>
+                    <legend>Что ищешь?</legend>
+                    {Object.entries(labels).map(([key, label]) => (
+                      <label
+                        className={`choice ${profile.intent === key ? "selected" : ""}`}
+                        key={key}
+                      >
+                        <input
+                          type="radio"
+                          name="intent"
+                          checked={profile.intent === key}
+                          onChange={() =>
+                            change("intent", key as Profile["intent"])
+                          }
+                        />
+                        {label}
+                        <span>
+                          {profile.intent === key ? (
+                            <Check size={17} />
+                          ) : (
+                            <span className="radio-circle" />
+                          )}
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                  <label>
+                    О себе
+                    <textarea
+                      maxLength={500}
+                      rows={4}
+                      placeholder="Любимые места, увлечения или идея для встречи…"
+                      value={profile.bio}
+                      onChange={(e) => change("bio", e.target.value)}
+                    />
+                  </label>
+                  <span className="counter">{profile.bio.length} / 500</span>
+                </>
+              )}
+              <button type="submit" className="primary" disabled={busy}>
+                {busy ? "Сохраняем…" : step === 4 ? "Готово" : "Продолжить"}
+                <ArrowRight size={20} />
+              </button>
+            </form>
+          )}
+        </main>
+      ) : screen === "discovery" ? (
+        <main className="discovery">
+          <span className="status-icon">
+            <Heart />
+          </span>
+          <h1>Скоро встретимся</h1>
+          <p className="intro">
+            Твоя анкета готова. Знакомства откроются на следующем этапе.
+          </p>
+          <button className="primary" onClick={() => setScreen("profile")}>
+            Моя анкета
+          </button>
         </main>
       ) : (
         <main className="profile-screen">
-          <div className="eyebrow">
-            <span className="line" /> МОЁ ПРОСТРАНСТВО
-          </div>
-          <h1>
-            Привет,
-            <br />
-            {saved?.display_name}
-            <span className="orange">.</span>
-          </h1>
+          <div className="eyebrow">МОЯ АНКЕТА</div>
+          <h1>Привет, {saved?.display_name}</h1>
           <div className="profile-card">
-            {photos.length > 0 && (
+            {photos.length ? (
               <div className="profile-photos">
                 {photos.map((p, i) => (
                   <img key={p.id} src={p.url} alt={`Фото анкеты ${i + 1}`} />
                 ))}
               </div>
+            ) : (
+              <div className="avatar">
+                {saved?.display_name.slice(0, 1).toUpperCase()}
+              </div>
             )}
-            <div className="avatar">
-              {saved?.display_name.slice(0, 1).toUpperCase()}
-            </div>
-            <span className="draft-label">
-              <ShieldCheck size={14} /> Личный черновик
-            </span>
             <h2>
-              {saved?.display_name}, {saved && editable(saved).age}
+              {saved?.display_name}, {saved?.age}
             </h2>
-            <p className="school">
-              <GraduationCap size={18} />
-              {saved?.university_name} · {saved?.course} курс
+            <p className="school">{saved?.university_name}</p>
+            <p className="study-summary">
+              {saved && levels[saved.study_level].label} · {saved?.course} курс
             </p>
+            <span className="verified-label">
+              <ShieldCheck size={15} />
+              {verification.access_granted
+                ? preview
+                  ? "Подтверждено · демо"
+                  : "Студент подтверждён"
+                : "Нужна проверка"}
+            </span>
             <span className="intent-chip">{saved && labels[saved.intent]}</span>
-            <p className="bio">{saved?.bio || "Здесь будет твоя история."}</p>
-            <p className="field-hint">
-              Вуз указан самостоятельно · пока без подтверждения
+            <p className="bio">
+              {saved?.bio || "Твоя история начинается здесь."}
             </p>
           </div>
-          <div className="note">
-            <Sparkles size={23} />
-            <p>
-              {preview
-                ? "Это демонстрация. Анкета не отправлена на сервер."
-                : "Черновик сохранён."}{" "}
-              {photos.length
-                ? "Фото доступны только до обновления страницы. "
-                : ""}
-              Публикация откроется позже.
-            </p>
-          </div>
+          <button className="primary" onClick={discover} disabled={busy}>
+            К знакомствам
+            <ArrowRight size={20} />
+          </button>
           <button
-            className="primary"
+            className="secondary"
+            disabled={busy}
             onClick={() => {
               setStep(0);
-              setAdult(true);
               setScreen("form");
-              setError("");
             }}
           >
-            <Pencil size={18} />
-            Редактировать
+            <Pencil size={17} />
+            Редактировать анкету
           </button>
+          <p className="footnote">
+            {preview
+              ? "Демо: анкета не отправлена на сервер."
+              : "Анкета пока видна только тебе."}
+            {photos.length > 0 && " Фото исчезнут при обновлении страницы."}
+          </p>
           <div className="secondary-actions">
-            <button onClick={logout} disabled={busy}>
+            <button disabled={busy} onClick={logout}>
               <LogOut size={16} />
               Выйти
             </button>
-            <button onClick={() => setConfirmDelete(true)} disabled={busy}>
+            <button disabled={busy} onClick={() => setConfirmDelete(true)}>
               <Trash2 size={16} />
-              Удалить черновик
+              Удалить анкету
             </button>
           </div>
           {confirmDelete && (
             <div className="delete-confirm" role="alert">
-              <p>
-                Удалить черновик анкеты? Эти данные придётся заполнить заново.
-              </p>
-              <button onClick={remove} disabled={busy}>
+              <p>Удалить анкету и отозвать подтверждение вуза?</p>
+              <button disabled={busy} onClick={remove}>
                 Да, удалить
               </button>
-              <button onClick={() => setConfirmDelete(false)} disabled={busy}>
+              <button disabled={busy} onClick={() => setConfirmDelete(false)}>
                 Оставить
               </button>
             </div>
@@ -576,12 +643,7 @@ function App() {
           {error}
         </div>
       )}
-      <footer>
-        <span>MSMA © {new Date().getFullYear()}</span>
-        <span>
-          ВСТРЕЧИ НАЧИНАЮТСЯ ЗДЕСЬ <ArrowUpRight size={12} />
-        </span>
-      </footer>
+      <footer>MSMA · Москва</footer>
     </div>
   );
 }

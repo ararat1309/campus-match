@@ -11,8 +11,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from campus.auth.telegram import InvalidTelegramData, validate_init_data
-from campus.models import AuthExchange, AuthSession, Profile, User
+from campus.models import AuthExchange, AuthSession, Profile, User, VerificationRequest
 from campus.profiles.schemas import ProfileInput, ProfileOutput
+from campus.verification.routes import build_verification_router
+from campus.verification.service import invalidate, purge_user_documents, status_for
 
 
 class Credentials(BaseModel):
@@ -111,13 +113,25 @@ def build_router(engine, settings):
             )
             if row is None:
                 return None
-            return {key: row[key] for key in ProfileInput.model_fields}
+            return {
+                **{key: row[key] for key in ProfileInput.model_fields},
+                "university_verified": status_for(connection, user_id)["access_granted"],
+            }
 
     @router.put("/profile", response_model=ProfileOutput)
     def save_profile(profile: ProfileInput, authorization: str | None = Header(default=None)):
         with engine.begin() as connection:
             user_id, _ = current_user(connection, authorization)
+            connection.execute(select(User.id).where(User.id == user_id).with_for_update()).one()
+            old = (
+                connection.execute(select(Profile.__table__).where(Profile.user_id == user_id))
+                .mappings()
+                .first()
+            )
             values = profile.model_dump()
+            if old and any(old[key] != values[key] for key in ("display_name", "university_name")):
+                invalidate(connection, user_id)
+                purge_user_documents(connection, settings, user_id)
             connection.execute(
                 insert(Profile)
                 .values(user_id=user_id, **values)
@@ -126,12 +140,20 @@ def build_router(engine, settings):
                     set_={**values, "updated_at": datetime.now(UTC)},
                 )
             )
-        return profile.model_dump()
+            verified = status_for(connection, user_id)["access_granted"]
+        return {**profile.model_dump(), "university_verified": verified}
 
     @router.delete("/profile", status_code=204)
     def delete_profile(authorization: str | None = Header(default=None)):
         with engine.begin() as connection:
             user_id, _ = current_user(connection, authorization)
+            connection.execute(select(User.id).where(User.id == user_id).with_for_update()).one()
+            invalidate(connection, user_id)
+            purge_user_documents(connection, settings, user_id)
+            connection.execute(
+                delete(VerificationRequest).where(VerificationRequest.user_id == user_id)
+            )
             connection.execute(delete(Profile).where(Profile.user_id == user_id))
 
+    router.include_router(build_verification_router(engine, settings, current_user))
     return router

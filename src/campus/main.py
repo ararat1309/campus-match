@@ -1,4 +1,6 @@
-from contextlib import asynccontextmanager
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from uuid import uuid4
 
@@ -14,6 +16,7 @@ from campus.auth.routes import build_router
 from campus.auth.telegram import InvalidTelegramData, TelegramUser, validate_init_data
 from campus.config import Settings
 from campus.db import make_engine
+from campus.verification.service import cleanup
 
 
 class TelegramCredentials(BaseModel):
@@ -29,8 +32,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.environment in {"production", "staging"}:
             if not settings.telegram_bot_token.get_secret_value():
                 raise RuntimeError("Telegram bot token is required")
-        yield
-        engine.dispose()
+
+        async def expire_documents():
+            while True:
+                await asyncio.sleep(60)
+                try:
+                    await asyncio.to_thread(cleanup, engine, settings)
+                except (SQLAlchemyError, OSError):
+                    logging.getLogger(__name__).warning(
+                        "Document cleanup failed; retrying next minute"
+                    )
+
+        worker = (
+            asyncio.create_task(expire_documents())
+            if settings.environment == "development"
+            else None
+        )
+        try:
+            yield
+        finally:
+            if worker:
+                worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await worker
+            engine.dispose()
 
     app = FastAPI(
         title="MSMA API",
@@ -59,7 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 revision = connection.execute(
                     text("SELECT version_num FROM alembic_version")
                 ).scalar()
-                if revision != "0003":
+                if revision != "0004":
                     raise HTTPException(503, "Database migration required")
         except SQLAlchemyError:
             raise HTTPException(503, "Database unavailable or not migrated") from None

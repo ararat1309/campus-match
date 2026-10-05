@@ -22,7 +22,7 @@ services:
       db: {condition: service_healthy}
   api:
     build: .
-    volumes: ["verification_documents:/var/lib/campus/verification"]
+    volumes: ["verification_documents:/var/lib/campus/verification", "profile_photos:/var/lib/campus/photos"]
     ports: ["127.0.0.1:8000:8000"]
     environment:
       CAMPUS_DATABASE_URL: postgresql+psycopg://campus:campus@db:5432/campus
@@ -32,3 +32,4 @@ services:
 volumes:
   postgres_data:
   verification_documents:
+  profile_photos:

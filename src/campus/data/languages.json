@@ -1,0 +1,296 @@
+[
+  {
+    "id": "ru",
+    "name": "Русский",
+    "flag": "🇷🇺",
+    "aliases": "russian"
+  },
+  {
+    "id": "en",
+    "name": "Английский",
+    "flag": "🇬🇧",
+    "aliases": "english"
+  },
+  {
+    "id": "hy",
+    "name": "Армянский",
+    "flag": "🇦🇲",
+    "aliases": "armenian"
+  },
+  {
+    "id": "fr",
+    "name": "Французский",
+    "flag": "🇫🇷",
+    "aliases": "french"
+  },
+  {
+    "id": "de",
+    "name": "Немецкий",
+    "flag": "🇩🇪",
+    "aliases": "german"
+  },
+  {
+    "id": "es",
+    "name": "Испанский",
+    "flag": "🇪🇸",
+    "aliases": "spanish"
+  },
+  {
+    "id": "it",
+    "name": "Итальянский",
+    "flag": "🇮🇹",
+    "aliases": "italian"
+  },
+  {
+    "id": "zh",
+    "name": "Китайский",
+    "flag": "🇨🇳",
+    "aliases": "chinese"
+  },
+  {
+    "id": "ja",
+    "name": "Японский",
+    "flag": "🇯🇵",
+    "aliases": "japanese"
+  },
+  {
+    "id": "ko",
+    "name": "Корейский",
+    "flag": "🇰🇷",
+    "aliases": "korean"
+  },
+  {
+    "id": "ar",
+    "name": "Арабский",
+    "flag": "🇸🇦",
+    "aliases": "arabic"
+  },
+  {
+    "id": "tr",
+    "name": "Турецкий",
+    "flag": "🇹🇷",
+    "aliases": "turkish"
+  },
+  {
+    "id": "pt",
+    "name": "Португальский",
+    "flag": "🇵🇹",
+    "aliases": "portuguese"
+  },
+  {
+    "id": "uk",
+    "name": "Украинский",
+    "flag": "🇺🇦",
+    "aliases": "ukrainian"
+  },
+  {
+    "id": "be",
+    "name": "Белорусский",
+    "flag": "🇧🇾",
+    "aliases": "belarusian"
+  },
+  {
+    "id": "kk",
+    "name": "Казахский",
+    "flag": "🇰🇿",
+    "aliases": "kazakh"
+  },
+  {
+    "id": "uz",
+    "name": "Узбекский",
+    "flag": "🇺🇿",
+    "aliases": "uzbek"
+  },
+  {
+    "id": "ky",
+    "name": "Киргизский",
+    "flag": "🇰🇬",
+    "aliases": "kyrgyz"
+  },
+  {
+    "id": "tg",
+    "name": "Таджикский",
+    "flag": "🇹🇯",
+    "aliases": "tajik"
+  },
+  {
+    "id": "az",
+    "name": "Азербайджанский",
+    "flag": "🇦🇿",
+    "aliases": "azerbaijani"
+  },
+  {
+    "id": "ka",
+    "name": "Грузинский",
+    "flag": "🇬🇪",
+    "aliases": "georgian"
+  },
+  {
+    "id": "he",
+    "name": "Иврит",
+    "flag": "🇮🇱",
+    "aliases": "hebrew"
+  },
+  {
+    "id": "fa",
+    "name": "Персидский",
+    "flag": "🇮🇷",
+    "aliases": "farsi"
+  },
+  {
+    "id": "hi",
+    "name": "Хинди",
+    "flag": "🇮🇳",
+    "aliases": "hindi"
+  },
+  {
+    "id": "vi",
+    "name": "Вьетнамский",
+    "flag": "🇻🇳",
+    "aliases": "vietnamese"
+  },
+  {
+    "id": "th",
+    "name": "Тайский",
+    "flag": "🇹🇭",
+    "aliases": "thai"
+  },
+  {
+    "id": "id",
+    "name": "Индонезийский",
+    "flag": "🇮🇩",
+    "aliases": "indonesian"
+  },
+  {
+    "id": "pl",
+    "name": "Польский",
+    "flag": "🇵🇱",
+    "aliases": "polish"
+  },
+  {
+    "id": "cs",
+    "name": "Чешский",
+    "flag": "🇨🇿",
+    "aliases": "czech"
+  },
+  {
+    "id": "sk",
+    "name": "Словацкий",
+    "flag": "🇸🇰",
+    "aliases": "slovak"
+  },
+  {
+    "id": "sr",
+    "name": "Сербский",
+    "flag": "🇷🇸",
+    "aliases": "serbian"
+  },
+  {
+    "id": "bg",
+    "name": "Болгарский",
+    "flag": "🇧🇬",
+    "aliases": "bulgarian"
+  },
+  {
+    "id": "el",
+    "name": "Греческий",
+    "flag": "🇬🇷",
+    "aliases": "greek"
+  },
+  {
+    "id": "ro",
+    "name": "Румынский",
+    "flag": "🇷🇴",
+    "aliases": "romanian"
+  },
+  {
+    "id": "hu",
+    "name": "Венгерский",
+    "flag": "🇭🇺",
+    "aliases": "hungarian"
+  },
+  {
+    "id": "nl",
+    "name": "Нидерландский",
+    "flag": "🇳🇱",
+    "aliases": "dutch"
+  },
+  {
+    "id": "sv",
+    "name": "Шведский",
+    "flag": "🇸🇪",
+    "aliases": "swedish"
+  },
+  {
+    "id": "no",
+    "name": "Норвежский",
+    "flag": "🇳🇴",
+    "aliases": "norwegian"
+  },
+  {
+    "id": "fi",
+    "name": "Финский",
+    "flag": "🇫🇮",
+    "aliases": "finnish"
+  },
+  {
+    "id": "da",
+    "name": "Датский",
+    "flag": "🇩🇰",
+    "aliases": "danish"
+  },
+  {
+    "id": "lt",
+    "name": "Литовский",
+    "flag": "🇱🇹",
+    "aliases": "lithuanian"
+  },
+  {
+    "id": "lv",
+    "name": "Латышский",
+    "flag": "🇱🇻",
+    "aliases": "latvian"
+  },
+  {
+    "id": "et",
+    "name": "Эстонский",
+    "flag": "🇪🇪",
+    "aliases": "estonian"
+  },
+  {
+    "id": "mn",
+    "name": "Монгольский",
+    "flag": "🇲🇳",
+    "aliases": "mongolian"
+  },
+  {
+    "id": "tt",
+    "name": "Татарский",
+    "flag": "",
+    "aliases": "tatar"
+  },
+  {
+    "id": "ba",
+    "name": "Башкирский",
+    "flag": "",
+    "aliases": "bashkir"
+  },
+  {
+    "id": "ce",
+    "name": "Чеченский",
+    "flag": "",
+    "aliases": "chechen"
+  },
+  {
+    "id": "os",
+    "name": "Осетинский",
+    "flag": "",
+    "aliases": "ossetian"
+  },
+  {
+    "id": "rsl",
+    "name": "Русский жестовый язык",
+    "flag": "🤟",
+    "aliases": "ржя"
+  }
+]

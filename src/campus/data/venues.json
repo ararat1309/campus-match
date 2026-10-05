@@ -1,0 +1,378 @@
+[
+  {
+    "id": "venue-001",
+    "name": "Заварка",
+    "category": "club",
+    "aliases": "заварка zavarka",
+    "area": "Рочдельская, 15, стр. 30",
+    "source": "https://trekhgorka.ru/"
+  },
+  {
+    "id": "venue-002",
+    "name": "ANIMA",
+    "category": "club",
+    "aliases": "анима anima",
+    "area": "Сущёвская, 21",
+    "source": "https://clubanima.ru/menu"
+  },
+  {
+    "id": "venue-003",
+    "name": "Simach в Недальнем",
+    "category": "club",
+    "aliases": "симач simach недальний",
+    "area": "Тверской бульвар, 15, стр. 2",
+    "source": "https://moscowrestaurant.ru/restaurants/simach-v-nedalnem"
+  },
+  {
+    "id": "venue-004",
+    "name": "16 Тонн",
+    "category": "club",
+    "aliases": "16 тонн шестнадцать tons",
+    "area": "Москва",
+    "source": "https://www.16tons.ru/"
+  },
+  {
+    "id": "venue-005",
+    "name": "Gazgolder",
+    "category": "club",
+    "aliases": "газгольдер gazgolder",
+    "area": "Москва",
+    "source": "https://gazgolderclub.ru/"
+  },
+  {
+    "id": "venue-006",
+    "name": "Loona",
+    "category": "restaurant",
+    "aliases": "луна",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-007",
+    "name": "NARNIA",
+    "category": "restaurant",
+    "aliases": "нарния",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-008",
+    "name": "Phantom",
+    "category": "restaurant",
+    "aliases": "фантом",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-009",
+    "name": "Afina",
+    "category": "restaurant",
+    "aliases": "афина",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-010",
+    "name": "AVA Bistro",
+    "category": "restaurant",
+    "aliases": "ава бистро",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-011",
+    "name": "Avrora",
+    "category": "restaurant",
+    "aliases": "аврора",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-012",
+    "name": "The Greeks",
+    "category": "restaurant",
+    "aliases": "грикс греки",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-013",
+    "name": "Uilliam’s",
+    "category": "restaurant",
+    "aliases": "уильямс вильямс",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-014",
+    "name": "Amber",
+    "category": "restaurant",
+    "aliases": "амбер",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-015",
+    "name": "Рубель",
+    "category": "restaurant",
+    "aliases": "rubel",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-016",
+    "name": "Folk",
+    "category": "restaurant",
+    "aliases": "фолк",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-017",
+    "name": "Patriki",
+    "category": "restaurant",
+    "aliases": "патрики",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-018",
+    "name": "AVA",
+    "category": "restaurant",
+    "aliases": "ава",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-019",
+    "name": "Ресторан №13",
+    "category": "restaurant",
+    "aliases": "номер 13",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-020",
+    "name": "Магадан",
+    "category": "restaurant",
+    "aliases": "magadan",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-021",
+    "name": "Колбасный цех",
+    "category": "restaurant",
+    "aliases": "kolbasny",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-022",
+    "name": "Высота 5642",
+    "category": "restaurant",
+    "aliases": "vysota",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-023",
+    "name": "Medusa",
+    "category": "restaurant",
+    "aliases": "медуза",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-024",
+    "name": "Quidi",
+    "category": "restaurant",
+    "aliases": "квиди",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-025",
+    "name": "Точно вкусно",
+    "category": "restaurant",
+    "aliases": "tochno",
+    "area": "Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-026",
+    "name": "White Rabbit",
+    "category": "restaurant",
+    "aliases": "вайт рэббит белый кролик",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-027",
+    "name": "Сахалин",
+    "category": "restaurant",
+    "aliases": "sakhalin",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-028",
+    "name": "Selfie",
+    "category": "restaurant",
+    "aliases": "селфи",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-029",
+    "name": "Гвидон",
+    "category": "restaurant",
+    "aliases": "gvidon",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-030",
+    "name": "Chef’s Table",
+    "category": "restaurant",
+    "aliases": "шефс тейбл",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-031",
+    "name": "Горыныч",
+    "category": "restaurant",
+    "aliases": "gorynich",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-032",
+    "name": "Zodiac",
+    "category": "restaurant",
+    "aliases": "зодиак",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-033",
+    "name": "SHE",
+    "category": "restaurant",
+    "aliases": "ши",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-034",
+    "name": "Mushrooms",
+    "category": "restaurant",
+    "aliases": "машрумс грибы",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-035",
+    "name": "TEHNIKUM",
+    "category": "restaurant",
+    "aliases": "техникум",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-036",
+    "name": "Коробок",
+    "category": "restaurant",
+    "aliases": "korobok",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-037",
+    "name": "Вокруг света",
+    "category": "restaurant",
+    "aliases": "vokrug sveta",
+    "area": "Москва",
+    "source": "https://whiterabbitfamily.ru/ru/"
+  },
+  {
+    "id": "venue-038",
+    "name": "Stars Coffee",
+    "category": "coffee",
+    "aliases": "старс кофе",
+    "area": "Сеть · Москва",
+    "source": "https://pinskiy.co/restaurants"
+  },
+  {
+    "id": "venue-039",
+    "name": "Surf Coffee",
+    "category": "coffee",
+    "aliases": "серф сёрф кофе",
+    "area": "Сеть · Москва",
+    "source": "https://www.surfcoffee.ru/surf-coffee-stores"
+  },
+  {
+    "id": "venue-040",
+    "name": "Дринкит",
+    "category": "coffee",
+    "aliases": "drinkit",
+    "area": "Сеть · Москва",
+    "source": "https://guest.drinkit.ru/ru"
+  },
+  {
+    "id": "venue-041",
+    "name": "Даблби",
+    "category": "coffee",
+    "aliases": "double b дабл би",
+    "area": "Сеть · Москва",
+    "source": "https://www.double-b.ru/"
+  },
+  {
+    "id": "venue-042",
+    "name": "Skuratov Coffee",
+    "category": "coffee",
+    "aliases": "скуратов кофе",
+    "area": "Сеть · Москва",
+    "source": "https://skuratovcoffee.ru/"
+  },
+  {
+    "id": "venue-043",
+    "name": "Заварка · кофейня",
+    "category": "coffee",
+    "aliases": "заварка zavarka",
+    "area": "Кофейня в Москве",
+    "source": "https://3avarka.ru/"
+  },
+  {
+    "id": "venue-044",
+    "name": "Deep Fried Friends",
+    "category": "club",
+    "aliases": "дип фрайд френдс dff",
+    "source": "https://www.deepfriedfriends.ru/restaurant/about",
+    "area": "Яузская, 10с2/4"
+  },
+  {
+    "id": "venue-045",
+    "name": "Happy End",
+    "category": "club",
+    "aliases": "хэппи энд хеппи энд",
+    "source": "https://happyendmsc.ru/",
+    "area": "Патриаршие пруды"
+  },
+  {
+    "id": "venue-046",
+    "name": "ABC Coffee Roasters",
+    "category": "coffee",
+    "aliases": "абс эй би си кофе",
+    "source": "https://www.abc-roasters.com/",
+    "area": "Сеть · Москва"
+  },
+  {
+    "id": "venue-047",
+    "name": "Camera Obscura",
+    "category": "coffee",
+    "aliases": "камера обскура",
+    "source": "https://2gis.ru/moscow/firm/70000001021748338",
+    "area": "Сеть · Москва"
+  }
+]

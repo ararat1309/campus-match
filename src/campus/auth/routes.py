@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from campus.auth.telegram import InvalidTelegramData, validate_init_data
 from campus.models import AuthExchange, AuthSession, Profile, User, VerificationRequest
+from campus.profiles.photos import build_photo_router, purge_photos
 from campus.profiles.schemas import ProfileInput, ProfileOutput
 from campus.verification.routes import build_verification_router
 from campus.verification.service import invalidate, purge_user_documents, status_for
@@ -116,6 +117,7 @@ def build_router(engine, settings):
             return {
                 **{key: row[key] for key in ProfileInput.model_fields},
                 "university_verified": status_for(connection, user_id)["access_granted"],
+                "registration_complete": row["completed_at"] is not None,
             }
 
     @router.put("/profile", response_model=ProfileOutput)
@@ -153,7 +155,9 @@ def build_router(engine, settings):
             connection.execute(
                 delete(VerificationRequest).where(VerificationRequest.user_id == user_id)
             )
+            purge_photos(connection, settings, user_id)
             connection.execute(delete(Profile).where(Profile.user_id == user_id))
 
+    router.include_router(build_photo_router(engine, settings, current_user))
     router.include_router(build_verification_router(engine, settings, current_user))
     return router

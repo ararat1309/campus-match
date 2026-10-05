@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from campus.profiles.details import ProfileDetails
+
 
 def age_on(born: date, today: date) -> int:
     return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
@@ -10,6 +12,7 @@ def age_on(born: date, today: date) -> int:
 
 class ProfileInput(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    details: ProfileDetails = Field(default_factory=ProfileDetails)
     display_name: str = Field(min_length=1, max_length=60)
     birth_date: date | None = None
     age: int | None = Field(default=None, ge=18, le=100, strict=True)
@@ -44,3 +47,4 @@ class ProfileInput(BaseModel):
 class ProfileOutput(ProfileInput):
     visibility: Literal["private_draft"] = "private_draft"
     university_verified: bool = False
+    registration_complete: bool = False

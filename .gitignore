@@ -16,3 +16,5 @@ web/dist/
 *.tsbuildinfo
 
 .private-verification/
+
+.private-profile-photos/

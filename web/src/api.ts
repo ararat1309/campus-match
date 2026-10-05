@@ -35,3 +35,15 @@ export async function request(
   }
   return response.status === 204 ? null : response.json();
 }
+
+export async function photoBlob(id: string) {
+  const response = await fetch(
+    `/api/v1/profile/photos/${encodeURIComponent(id)}`,
+    { headers: { Authorization: `Bearer ${session}` } },
+  );
+  if (!response.ok)
+    throw new Error(
+      "Не удалось загрузить фотографии. Открой приложение заново.",
+    );
+  return URL.createObjectURL(await response.blob());
+}

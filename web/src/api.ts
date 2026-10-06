@@ -21,6 +21,7 @@ export async function request(
   });
   if (!response.ok) {
     const messages: Record<number, string> = {
+      402: "Нужна подписка Club или дополнительное действие.",
       401: "Сессия завершилась. Открой приложение заново из Telegram.",
       403: "Проверь, что анкета заполнена, фото добавлено, а обучение подтверждено.",
       404: "Анкета или диалог больше недоступны.",
@@ -38,6 +39,11 @@ export async function request(
       "Recipient must accept": "Запрос должен принять собеседник.",
       "Already reacted; undo your last pass first": "Ты уже оценил эту анкету.",
       "At least one photo required": "Добавь хотя бы одну фотографию.",
+      "Plate already taken": "Этот номер уже занят. Выбери другой.",
+      "Your plate is permanently reserved":
+        "Номер уже закреплён за тобой. Можно изменить цвета.",
+      "Use a Moscow club plate, for example А777АА777":
+        "Введи номер в формате А777АА777 с регионом Москвы.",
       "Maximum six photos": "Можно добавить до шести фотографий.",
     };
     const result = await response.json().catch(() => ({}));

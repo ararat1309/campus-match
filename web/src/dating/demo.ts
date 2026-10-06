@@ -11,6 +11,7 @@ export type Person = {
   details: Details;
   photos: string[];
   demoColor?: string;
+  club?: { plate: string; palette: string } | null;
 };
 export type Chat = {
   id: string;
@@ -28,6 +29,7 @@ export type Message = {
 export const demoPeople: Person[] = [
   {
     id: "demo-anna",
+    club: { plate: "А777АА777", palette: "champagne" },
     display_name: "Анна",
     age: 21,
     university_name: "НИУ ВШЭ",
@@ -48,6 +50,7 @@ export const demoPeople: Person[] = [
   },
   {
     id: "demo-mark",
+    club: { plate: "М001ММ177", palette: "graphite" },
     display_name: "Марк",
     age: 23,
     university_name: "МГИМО · Одинцово",

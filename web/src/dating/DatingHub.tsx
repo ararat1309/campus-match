@@ -17,6 +17,7 @@ import { DetailsSummary, emptyDetails } from "../ProfileDetails";
 import { request, personPhoto } from "../api";
 import { demoPeople, type Person, type Chat, type Message } from "./demo";
 import "./dating.css";
+import { ClubPanel, LikesLocked, emptyClub, type ClubState } from "./Club";
 import { Dialog } from "./Dialog";
 export type Section = "chats" | "likes" | "discovery" | "parties" | "profile";
 const tabs = [
@@ -93,7 +94,10 @@ function Portrait({
   ) : (
     <div
       className={small ? "person-avatar demo-portrait" : "demo-portrait"}
-      style={{ background: person.demoColor || "var(--accent-soft)" }}
+      style={{
+        background: person.demoColor || "var(--accent-soft)",
+        filter: person.demoColor ? `hue-rotate(${index * 35}deg)` : undefined,
+      }}
       aria-label={
         person.demoColor
           ? "Иллюстрация демонстрационной анкеты"
@@ -122,6 +126,28 @@ export function DatingHub({
   active: Section | "hidden";
   preview: boolean;
 }) {
+  const [club, setClub] = useState<ClubState>(emptyClub);
+  const [clubOpen, setClubOpen] = useState(false);
+  const undoRequest = useRef<string | null>(null);
+  async function refreshClub() {
+    if (!preview) setClub(await request("/club"));
+  }
+  useEffect(() => {
+    void refreshClub().catch(() => {});
+  }, [active]);
+  function permit(kind: "superlike" | "rewind" | "instant") {
+    if (club.credits[kind] > 0) return true;
+    setClubOpen(true);
+    return false;
+  }
+  async function spent(kind: "superlike" | "rewind" | "instant") {
+    if (preview)
+      setClub((c) => ({
+        ...c,
+        credits: { ...c.credits, [kind]: Math.max(0, c.credits[kind] - 1) },
+      }));
+    else await refreshClub().catch(() => {});
+  }
   const [feed, setFeed] = useState<Person[]>([]);
   const [feedReady, setFeedReady] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -196,6 +222,10 @@ export function DatingHub({
     setFeedReady(true);
   }
   async function loadLikes(more = false) {
+    if (preview && !club.active) {
+      setLikes([]);
+      return;
+    }
     if (preview) {
       setLikes(
         direction === "incoming"
@@ -215,6 +245,7 @@ export function DatingHub({
     const result = await request(
       `/likes?direction=${direction}${more && likesCursor ? `&after=${likesCursor}` : ""}`,
     );
+    if (result.locked) setClub((c) => ({ ...c, active: false }));
     setLikes((old) => (more ? [...old, ...result.items] : result.items));
     setLikesCursor(result.next_cursor);
   }
@@ -236,7 +267,7 @@ export function DatingHub({
     if (active === "discovery" && !feedReady) void work(() => loadFeed(true));
     if (active === "likes") void work(() => loadLikes());
     if (active === "chats") void work(() => loadChats());
-  }, [active, direction]);
+  }, [active, direction, club.active]);
   useEffect(() => {
     setPhotoIndex(0);
     setDrag(0);
@@ -293,6 +324,7 @@ export function DatingHub({
     return { ...c };
   }
   async function react(target: Person, kind: "pass" | "like" | "superlike") {
+    if (kind === "superlike" && !permit("superlike")) return;
     await work(async () => {
       let matched = false;
       let cid: string | null = null;
@@ -317,6 +349,8 @@ export function DatingHub({
         matched = r.matched;
         cid = r.conversation_id;
       }
+      if (kind === "superlike") await spent("superlike");
+      undoRequest.current = null;
       setFeed((old) => old.filter((p) => p.id !== target.id));
       setUndoAvailable(kind === "pass");
       if (matched && cid) {
@@ -339,6 +373,7 @@ export function DatingHub({
     });
   }
   async function undo() {
+    if (!permit("rewind")) return;
     await work(async () => {
       let restored: Person;
       if (preview) {
@@ -347,7 +382,14 @@ export function DatingHub({
           throw new Error("Можно вернуть только последний пропуск.");
         restored = last.person;
         demoSwipes.current.pop();
-      } else restored = await request("/swipes/undo", "POST");
+      } else {
+        undoRequest.current ||= crypto.randomUUID();
+        restored = await request("/swipes/undo", "POST", {
+          request_id: undoRequest.current,
+        });
+      }
+      undoRequest.current = null;
+      await spent("rewind");
       setFeed((old) => [restored, ...old.filter((p) => p.id !== restored.id)]);
       setUndoAvailable(false);
       setNotice("Анкета возвращена");
@@ -372,7 +414,7 @@ export function DatingHub({
   }
   async function sendIntro(e: React.FormEvent) {
     e.preventDefault();
-    if (!instant || !intro.trim()) return;
+    if (!instant || !intro.trim() || !permit("instant")) return;
     await work(async () => {
       const text = intro.trim();
       if (
@@ -413,6 +455,7 @@ export function DatingHub({
         };
       }
       setFeed((old) => old.filter((p) => p.id !== instant.id));
+      await spent("instant");
       setInstant(null);
       setIntro("");
       introDraft.current = null;
@@ -497,9 +540,30 @@ export function DatingHub({
       setOlder(r.has_more);
     });
   }
-  const hidden = active === "hidden" || active === "profile";
+  const hidden = active === "hidden";
+  const photoCount = person ? (person.demoColor ? 3 : person.photos.length) : 0;
   return (
     <main className="dating-hub" hidden={hidden}>
+      {active === "profile" && (
+        <button className="club-entry" onClick={() => setClubOpen(true)}>
+          <strong>MSMA CLUB</strong>
+          <span>
+            {club.active
+              ? "Мой номер и оформление"
+              : "Твой персональный пропуск"}{" "}
+            →
+          </span>
+        </button>
+      )}
+      {clubOpen && (
+        <ClubPanel
+          value={club}
+          preview={preview}
+          onChange={setClub}
+          onClose={() => setClubOpen(false)}
+        />
+      )}
+
       {active === "discovery" && (
         <>
           <div className="section-heading">
@@ -562,28 +626,44 @@ export function DatingHub({
                 }}
               >
                 <Portrait person={person} index={photoIndex} />
-                {person.photos.length > 1 && (
+                {photoCount > 1 && (
+                  <div
+                    className="photo-progress"
+                    aria-label={`Фото ${photoIndex + 1} из ${photoCount}`}
+                  >
+                    {Array.from({ length: photoCount }, (_, i) => (
+                      <button
+                        key={i}
+                        aria-label={`Открыть фото ${i + 1}`}
+                        aria-current={i === photoIndex ? "true" : undefined}
+                        onClick={() => setPhotoIndex(i)}
+                      />
+                    ))}
+                  </div>
+                )}
+                {person.club && photoIndex === 0 && (
+                  <div className={`club-plate ${person.club.palette}`}>
+                    <b>{person.club.plate}</b>
+                    <small>MSMA CLUB</small>
+                  </div>
+                )}
+
+                {photoCount > 1 && (
                   <div className="photo-navigation">
                     <button
                       aria-label="Предыдущее фото"
                       onClick={() =>
-                        setPhotoIndex(
-                          (i) =>
-                            (i - 1 + person.photos.length) %
-                            person.photos.length,
-                        )
+                        setPhotoIndex((i) => (i - 1 + photoCount) % photoCount)
                       }
                     >
                       <ChevronLeft />
                     </button>
                     <span>
-                      {photoIndex + 1} / {person.photos.length}
+                      {photoIndex + 1} / {photoCount}
                     </span>
                     <button
                       aria-label="Следующее фото"
-                      onClick={() =>
-                        setPhotoIndex((i) => (i + 1) % person.photos.length)
-                      }
+                      onClick={() => setPhotoIndex((i) => (i + 1) % photoCount)}
                     >
                       <ChevronRight />
                     </button>
@@ -642,6 +722,7 @@ export function DatingHub({
                   disabled={busy}
                   aria-label="Моментальный чат"
                   onClick={() => {
+                    if (!permit("instant")) return;
                     setInstant(person);
                     setIntro("");
                   }}
@@ -659,6 +740,8 @@ export function DatingHub({
               </div>
               <p className="swipe-instruction">
                 Влево — пропустить · вправо — нравится
+                <br />
+                Фото — по стрелкам на карточке
               </p>
               <section className="person-about">
                 <p>{person.bio}</p>
@@ -725,73 +808,79 @@ export function DatingHub({
             <h1>Лайки</h1>
             <Heart size={23} />
           </div>
-          <div className="segmented">
-            <button
-              disabled={busy}
-              aria-pressed={direction === "incoming"}
-              onClick={() => setDirection("incoming")}
-            >
-              Тебе
-            </button>
-            <button
-              disabled={busy}
-              aria-pressed={direction === "outgoing"}
-              onClick={() => setDirection("outgoing")}
-            >
-              От тебя
-            </button>
-          </div>
-          {!likes.length ? (
-            <section className="empty-section">
-              <Heart size={40} />
-              <h2>Всё впереди</h2>
-              <p>
-                {direction === "incoming"
-                  ? "Здесь появятся люди, которым ты понравишься."
-                  : "Отправь первый лайк в знакомствах."}
-              </p>
-            </section>
+          {!club.active ? (
+            <LikesLocked onOpen={() => setClubOpen(true)} />
           ) : (
-            <div className="people-list">
-              {likes.map(({ person: p, kind }) => (
-                <article key={p.id} className="like-row">
-                  <Portrait person={p} small />
-                  <div>
-                    <h2>
-                      {p.display_name}, {p.age}{" "}
-                      {kind === "superlike" && <Star size={15} />}
-                    </h2>
-                    <p>{p.university_name}</p>
-                    {direction === "incoming" && (
-                      <button
-                        className="text-button"
-                        disabled={busy}
-                        onClick={() => void react(p, "like")}
-                      >
-                        Лайк в ответ
-                      </button>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
+            <>
+              <div className="segmented">
+                <button
+                  disabled={busy}
+                  aria-pressed={direction === "incoming"}
+                  onClick={() => setDirection("incoming")}
+                >
+                  Тебе
+                </button>
+                <button
+                  disabled={busy}
+                  aria-pressed={direction === "outgoing"}
+                  onClick={() => setDirection("outgoing")}
+                >
+                  От тебя
+                </button>
+              </div>
+              {!likes.length ? (
+                <section className="empty-section">
+                  <Heart size={40} />
+                  <h2>Всё впереди</h2>
+                  <p>
+                    {direction === "incoming"
+                      ? "Здесь появятся люди, которым ты понравишься."
+                      : "Отправь первый лайк в знакомствах."}
+                  </p>
+                </section>
+              ) : (
+                <div className="people-list">
+                  {likes.map(({ person: p, kind }) => (
+                    <article key={p.id} className="like-row">
+                      <Portrait person={p} small />
+                      <div>
+                        <h2>
+                          {p.display_name}, {p.age}{" "}
+                          {kind === "superlike" && <Star size={15} />}
+                        </h2>
+                        <p>{p.university_name}</p>
+                        {direction === "incoming" && (
+                          <button
+                            className="text-button"
+                            disabled={busy}
+                            onClick={() => void react(p, "like")}
+                          >
+                            Лайк в ответ
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+              {likesCursor && (
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => void work(() => loadLikes(true))}
+                >
+                  Ещё лайки
+                </button>
+              )}
+              <button
+                className="text-button"
+                disabled={busy}
+                onClick={() => void work(() => loadLikes())}
+              >
+                Обновить
+              </button>
+            </>
           )}
-          {likesCursor && (
-            <button
-              className="secondary"
-              disabled={busy}
-              onClick={() => void work(() => loadLikes(true))}
-            >
-              Ещё лайки
-            </button>
-          )}
-          <button
-            className="text-button"
-            disabled={busy}
-            onClick={() => void work(() => loadLikes())}
-          >
-            Обновить
-          </button>
         </>
       )}
       {active === "chats" &&

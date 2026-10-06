@@ -534,3 +534,243 @@
     height: clamp(185px, calc(100svh - 365px), 350px);
   }
 }
+
+/* Club uses opaque finishes; public number never captures swipe gestures. */
+.club-entry {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 22px;
+  margin: 16px 0;
+  background: #27251f;
+  color: #ebd6a6;
+  border: 1px solid #b79a64;
+  border-radius: 20px;
+  text-align: left;
+}
+.club-entry span {
+  font-size: 12px;
+}
+.club-membership {
+  padding: 24px;
+  border-radius: 20px;
+  background: #e8d4ad;
+  color: #322b20;
+  position: relative;
+  margin: 12px 0;
+}
+.club-membership > span {
+  margin-left: 10px;
+  font-size: 12px;
+  letter-spacing: 3px;
+}
+.club-membership h2 {
+  font-size: 30px;
+  line-height: 1.1;
+  margin: 24px 0;
+}
+.graphite {
+  background: #292c31 !important;
+  color: #eedbb0 !important;
+}
+.burgundy {
+  background: #582d38 !important;
+  color: #f1dbb5 !important;
+}
+.club-number-preview {
+  letter-spacing: 3px;
+  font-weight: 800;
+  font-size: 22px;
+}
+.club-benefits {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.club-benefits span {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  text-align: center;
+  flex: 1;
+}
+.club-benefits svg {
+  color: #b69151;
+}
+.club-dialog {
+  max-height: 85svh;
+  overflow: auto;
+}
+.club-dialog .hint {
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0.7;
+  margin: 14px 0;
+}
+.club-dialog label {
+  display: block;
+}
+.club-dialog input {
+  width: 100%;
+  margin-top: 8px;
+}
+.club-dialog .primary,
+.club-dialog .secondary {
+  width: 100%;
+  margin: 12px 0;
+}
+.club-palettes {
+  display: flex;
+  gap: 6px;
+}
+.club-palettes button {
+  padding: 10px;
+  border-radius: 12px;
+  flex: 1;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.club-palettes button[aria-pressed="true"] {
+  border: 2px solid #b69151;
+}
+.club-shop > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.club-shop button {
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+}
+.club-plate {
+  position: absolute;
+  top: 53px;
+  left: -14px;
+  transform: rotate(-18deg);
+  padding: 7px 22px;
+  background: #e8d4ad;
+  color: #30291f;
+  border: 1px solid #b69151;
+  box-shadow: 0 3px 10px #0003;
+  pointer-events: none;
+  z-index: 3;
+  text-align: center;
+}
+.club-plate b {
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+.club-plate small {
+  display: block;
+  font-size: 7px;
+  letter-spacing: 3px;
+}
+.photo-progress {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  gap: 5px;
+  z-index: 4;
+}
+.photo-progress button {
+  flex: 1;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(
+    transparent 6px,
+    #ffffff60 6px,
+    #ffffff60 9px,
+    transparent 9px
+  );
+}
+.photo-progress button[aria-current="true"] {
+  background: linear-gradient(
+    transparent 6px,
+    #fff 6px,
+    #fff 9px,
+    transparent 9px
+  );
+}
+.photo-navigation {
+  top: 43% !important;
+  left: 12px !important;
+  right: 12px !important;
+  pointer-events: none;
+}
+.photo-navigation button {
+  pointer-events: auto;
+  background: #17171780 !important;
+  color: white !important;
+  border: 1px solid #ffffff50;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.photo-navigation > span {
+  display: none;
+}
+.likes-locked {
+  position: relative;
+  min-height: 380px;
+  border-radius: 24px;
+  overflow: hidden;
+  margin-top: 20px;
+}
+.blurred-likes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  filter: blur(13px);
+  opacity: 0.65;
+  padding: 10px;
+  user-select: none;
+}
+.blurred-likes > div {
+  height: 175px;
+  border-radius: 18px;
+  background: #bca895;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 20px;
+}
+.blurred-likes > div:nth-child(2n) {
+  background: #a4aaa5;
+}
+.blurred-likes i {
+  width: 55px;
+  height: 65px;
+  border-radius: 50%;
+  background: #e7d6c4;
+}
+.likes-lock-copy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  padding: 22px;
+  text-align: center;
+}
+.likes-lock-copy h2 {
+  font-size: 24px;
+  margin-bottom: 0;
+}
+.likes-lock-copy p {
+  margin: 12px 0 24px;
+}

@@ -1,6 +1,7 @@
 import hashlib
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
@@ -11,11 +12,11 @@ from test_student_verification import (  # noqa: F401
     verification_client,
 )
 
-from campus.models import AuthSession, Conversation
+from campus.models import AuthSession, ClubGrant, Conversation
 from campus.verification.service import review
 
 
-def student(client, engine, settings):
+def student(client, engine, settings, premium=True):
     headers = create_student(client)
     client.post("/api/v1/verification?kind=student_card", content=picture(), headers=headers)
     review(engine, settings, request_id(engine, headers), "approved", "test-operator")
@@ -28,6 +29,19 @@ def student(client, engine, settings):
                 == hashlib.sha256(headers["Authorization"][7:].encode()).hexdigest()
             )
         ).scalar_one()
+    if premium:
+        with engine.begin() as conn:
+            conn.execute(
+                ClubGrant.__table__.insert().values(
+                    charge_id=str(uuid.uuid4()),
+                    user_id=uid,
+                    product="club",
+                    expires_at=datetime.now(UTC) + timedelta(days=30),
+                    superlike=3,
+                    rewind=10,
+                    instant=1,
+                )
+            )
     return headers, str(uid), photo
 
 
@@ -136,15 +150,30 @@ def test_rewind_superlike_feed_and_revoked_access(verification_client):  # noqa:
         client.post(f"/api/v1/people/{bid}/swipe", headers=a, json={"kind": "pass"}).status_code
         == 200
     )
-    assert client.post("/api/v1/swipes/undo", headers=a).json()["id"] == bid
-    assert client.post("/api/v1/swipes/undo", headers=a).status_code == 409
+    assert (
+        client.post(
+            "/api/v1/swipes/undo", headers=a, json={"request_id": str(uuid.uuid4())}
+        ).json()["id"]
+        == bid
+    )
+    assert (
+        client.post(
+            "/api/v1/swipes/undo", headers=a, json={"request_id": str(uuid.uuid4())}
+        ).status_code
+        == 409
+    )
     assert (
         client.post(
             f"/api/v1/people/{bid}/swipe", headers=a, json={"kind": "superlike"}
         ).status_code
         == 200
     )
-    assert client.post("/api/v1/swipes/undo", headers=a).status_code == 409
+    assert (
+        client.post(
+            "/api/v1/swipes/undo", headers=a, json={"request_id": str(uuid.uuid4())}
+        ).status_code
+        == 409
+    )
     incoming = client.get("/api/v1/likes", headers=b).json()["items"]
     assert any(item["person"]["id"] == aid and item["kind"] == "superlike" for item in incoming)
     feed = client.get("/api/v1/discovery", headers=a)

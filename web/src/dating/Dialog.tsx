@@ -1,10 +1,12 @@
 import { useEffect, useRef, type ReactNode } from "react";
 export function Dialog({
   title,
+  className,
   onClose,
   children,
 }: {
   title: string;
+  className?: string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -21,6 +23,7 @@ export function Dialog({
   return (
     <div className="dating-overlay">
       <section
+        className={className}
         ref={panel}
         role="dialog"
         aria-modal="true"

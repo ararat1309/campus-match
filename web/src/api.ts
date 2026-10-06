@@ -22,14 +22,28 @@ export async function request(
   if (!response.ok) {
     const messages: Record<number, string> = {
       401: "Сессия завершилась. Открой приложение заново из Telegram.",
-      403: "Сначала нужно подтвердить обучение в вузе.",
+      403: "Проверь, что анкета заполнена, фото добавлено, а обучение подтверждено.",
+      404: "Анкета или диалог больше недоступны.",
       409: "Данные изменились или заявка уже отправлена. Обнови статус проверки.",
       413: "Файл должен быть не больше 5 МБ.",
       422: "Проверь данные и формат изображения. Принимаем JPEG, PNG и WebP до 5 МБ.",
       503: "Сервис сейчас недоступен. Попробуй позже.",
     };
+    const details: Record<string, string> = {
+      "Only the latest pass can be undone":
+        "Можно вернуть только последний пропуск.",
+      "Wait for the recipient to accept":
+        "Дождись, пока собеседник примет запрос.",
+      "Accept the request first": "Сначала нужно принять запрос на общение.",
+      "Recipient must accept": "Запрос должен принять собеседник.",
+      "Already reacted; undo your last pass first": "Ты уже оценил эту анкету.",
+      "At least one photo required": "Добавь хотя бы одну фотографию.",
+      "Maximum six photos": "Можно добавить до шести фотографий.",
+    };
+    const result = await response.json().catch(() => ({}));
     throw new Error(
-      messages[response.status] ||
+      details[result.detail] ||
+        messages[response.status] ||
         "Не удалось выполнить действие. Попробуй ещё раз.",
     );
   }
@@ -45,5 +59,14 @@ export async function photoBlob(id: string) {
     throw new Error(
       "Не удалось загрузить фотографии. Открой приложение заново.",
     );
+  return URL.createObjectURL(await response.blob());
+}
+
+export async function personPhoto(personId: string, photoId: string) {
+  const response = await fetch(
+    `/api/v1/people/${encodeURIComponent(personId)}/photos/${encodeURIComponent(photoId)}`,
+    { headers: { Authorization: `Bearer ${session}` } },
+  );
+  if (!response.ok) throw new Error("Фото сейчас недоступно.");
   return URL.createObjectURL(await response.blob());
 }

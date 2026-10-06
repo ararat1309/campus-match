@@ -16,6 +16,7 @@ import "@fontsource/golos-text/500.css";
 import "@fontsource/golos-text/600.css";
 import "@fontsource/golos-text/700.css";
 import "./style.css";
+import { DatingHub, BottomNav, type Section } from "./dating/DatingHub";
 import { CampusMark } from "./CampusMark";
 import { UniversityPicker } from "./UniversityPicker";
 import { PhotoPicker, type Photo } from "./PhotoPicker";
@@ -93,9 +94,9 @@ function editable(p: Profile): Profile {
   };
 }
 function App() {
-  const [screen, setScreen] = useState<
-    "welcome" | "form" | "profile" | "discovery"
-  >("welcome");
+  const [screen, setScreen] = useState<"welcome" | "form" | Section>("welcome");
+  const [hubBusy, setHubBusy] = useState(false);
+  const [appStarted, setAppStarted] = useState(false);
   const [step, setStep] = useState(0);
   const [profile, setProfile] = useState<Profile>({ ...empty });
   const [saved, setSaved] = useState<Profile | null>(null);
@@ -139,6 +140,7 @@ function App() {
   function clear() {
     photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
     setPhotos([]);
+    setAppStarted(false);
     setProfile({ ...empty });
     setSaved(null);
     setVerification(unverified);
@@ -175,9 +177,10 @@ function App() {
       if (existing) {
         setSaved(editable(existing));
         setProfile(editable(existing));
-        if (status.access_granted && existing.registration_complete)
-          setScreen("profile");
-        else if (status.access_granted) {
+        if (status.access_granted && existing.registration_complete) {
+          setAppStarted(true);
+          setScreen("discovery");
+        } else if (status.access_granted) {
           setStep(3);
           setScreen("form");
         } else {
@@ -211,6 +214,12 @@ function App() {
       await action(async () => {
         if (profile.university_name.trim().length < 2)
           throw new Error("Выбери свой вуз или укажи полное название.");
+        if (
+          !Number.isInteger(profile.course) ||
+          profile.course < 1 ||
+          profile.course > levels[profile.study_level].courses
+        )
+          throw new Error("Выбери курс для своего уровня обучения.");
         let status = verification;
         if (preview) {
           if (
@@ -254,7 +263,8 @@ function App() {
           : await request("/profile", "PUT", profileInput());
         if (!preview) await request("/profile/complete", "POST");
         setSaved({ ...editable(result), registration_complete: true });
-        setScreen("profile");
+        setAppStarted(true);
+        setScreen("discovery");
       });
   }
   function profileInput() {
@@ -362,7 +372,9 @@ function App() {
     "Возможно, мы уже сидели за соседними столиками.",
   ];
   return (
-    <div className="app-shell">
+    <div
+      className={`app-shell ${appStarted && screen !== "welcome" && screen !== "form" ? "has-navigation" : ""}`}
+    >
       <header>
         <a
           className="brand"
@@ -536,7 +548,7 @@ function App() {
                               setProfile((p) => ({
                                 ...p,
                                 study_level: key as Level,
-                                course: Math.min(p.course, value.courses),
+                                course: 1,
                               }))
                             }
                           />
@@ -548,6 +560,7 @@ function App() {
                   <label>
                     Курс
                     <select
+                      key={profile.study_level}
                       value={profile.course}
                       onChange={(e) => change("course", Number(e.target.value))}
                     >
@@ -624,6 +637,12 @@ function App() {
                   onChange={(v) => change("details", v)}
                 />
               )}
+              {step === 7 && (
+                <p className="field-hint">
+                  После завершения анкету смогут увидеть другие подтверждённые
+                  студенты.
+                </p>
+              )}
               <button
                 type="submit"
                 className="primary"
@@ -635,20 +654,7 @@ function App() {
             </form>
           )}
         </main>
-      ) : screen === "discovery" ? (
-        <main className="discovery">
-          <span className="status-icon">
-            <Heart />
-          </span>
-          <h1>Скоро встретимся</h1>
-          <p className="intro">
-            Твоя анкета готова. Знакомства откроются на следующем этапе.
-          </p>
-          <button className="primary" onClick={() => setScreen("profile")}>
-            Моя анкета
-          </button>
-        </main>
-      ) : (
+      ) : screen === "profile" ? (
         <main className="profile-screen">
           <div className="eyebrow">МОЯ АНКЕТА</div>
           <h1>Привет, {saved?.display_name}</h1>
@@ -703,7 +709,7 @@ function App() {
           <p className="footnote">
             {preview
               ? "Демо: анкета не отправлена на сервер."
-              : "Анкета пока видна только тебе."}
+              : "Анкету видят другие подтверждённые студенты."}
             {preview &&
               photos.length > 0 &&
               " Фото исчезнут при обновлении страницы."}
@@ -730,6 +736,16 @@ function App() {
             </div>
           )}
         </main>
+      ) : null}
+      {appStarted && (
+        <DatingHub
+          onBusy={setHubBusy}
+          preview={preview}
+          active={screen === "welcome" || screen === "form" ? "hidden" : screen}
+        />
+      )}
+      {appStarted && screen !== "welcome" && screen !== "form" && (
+        <BottomNav disabled={hubBusy} active={screen} onChange={setScreen} />
       )}
       {error && (
         <div className="error" role="alert">

@@ -365,7 +365,9 @@ export function DetailsSummary({ value }: { value: Details }) {
     value.height_cm ? `${value.height_cm} см` : null,
     value.weight_kg ? `${value.weight_kg} кг` : null,
     named(body, value.body_type),
-    named(smoke, value.smoking),
+    value.smoking
+      ? `Курение: ${named(smoke, value.smoking)?.toLowerCase()}`
+      : null,
     value.alcohol
       ? `Алкоголь: ${named(alcohol, value.alcohol)?.toLowerCase()}`
       : null,

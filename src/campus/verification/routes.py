@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from campus.models import Profile, ProfilePhoto, User
+from campus.models import User
 from campus.verification.service import invalidate, purge_user_documents, status_for, submit
 from campus.verification.storage import MAX_BYTES
 
@@ -43,21 +43,5 @@ def build_verification_router(engine, settings, current_user):
             connection.execute(select(User.id).where(User.id == user_id).with_for_update()).one()
             invalidate(connection, user_id, "Заявка отозвана. Можно отправить новый документ.")
             purge_user_documents(connection, settings, user_id)
-
-    @router.get("/discovery")
-    def discovery(user_id: Annotated[UUID, Depends(owner)]):
-        with engine.connect() as connection:
-            if not status_for(connection, user_id)["access_granted"]:
-                raise HTTPException(403, "Student verification required")
-            completed = connection.execute(
-                select(Profile.completed_at).where(Profile.user_id == user_id)
-            ).scalar_one_or_none()
-            photo = connection.execute(
-                select(ProfilePhoto.id).where(ProfilePhoto.user_id == user_id).limit(1)
-            ).scalar_one_or_none()
-            if completed is None or photo is None:
-                raise HTTPException(403, "Complete your profile with a photo first")
-        # No fabricated people: discovery will ship as a separate feature.
-        return {"available": False, "profiles": [], "message": "Знакомства скоро откроются"}
 
     return router

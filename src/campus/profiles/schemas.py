@@ -45,6 +45,6 @@ class ProfileInput(BaseModel):
 
 
 class ProfileOutput(ProfileInput):
-    visibility: Literal["private_draft"] = "private_draft"
+    visibility: Literal["private_draft", "students"] = "private_draft"
     university_verified: bool = False
     registration_complete: bool = False

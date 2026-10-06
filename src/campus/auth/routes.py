@@ -11,6 +11,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from campus.auth.telegram import InvalidTelegramData, validate_init_data
+from campus.dating.routes import build_dating_router
+from campus.dating.service import purge_dating
 from campus.models import AuthExchange, AuthSession, Profile, User, VerificationRequest
 from campus.profiles.photos import build_photo_router, purge_photos
 from campus.profiles.schemas import ProfileInput, ProfileOutput
@@ -118,6 +120,10 @@ def build_router(engine, settings):
                 **{key: row[key] for key in ProfileInput.model_fields},
                 "university_verified": status_for(connection, user_id)["access_granted"],
                 "registration_complete": row["completed_at"] is not None,
+                "visibility": "students"
+                if row["completed_at"] is not None
+                and status_for(connection, user_id)["access_granted"]
+                else "private_draft",
             }
 
     @router.put("/profile", response_model=ProfileOutput)
@@ -130,6 +136,8 @@ def build_router(engine, settings):
                 .mappings()
                 .first()
             )
+            if old and old["completed_at"] is not None and profile.study_level is None:
+                raise HTTPException(422, "Study level required")
             values = profile.model_dump()
             if old and any(old[key] != values[key] for key in ("display_name", "university_name")):
                 invalidate(connection, user_id)
@@ -143,7 +151,13 @@ def build_router(engine, settings):
                 )
             )
             verified = status_for(connection, user_id)["access_granted"]
-        return {**profile.model_dump(), "university_verified": verified}
+        complete = bool(old and old["completed_at"])
+        return {
+            **profile.model_dump(),
+            "university_verified": verified,
+            "registration_complete": complete,
+            "visibility": "students" if complete and verified else "private_draft",
+        }
 
     @router.delete("/profile", status_code=204)
     def delete_profile(authorization: str | None = Header(default=None)):
@@ -155,9 +169,11 @@ def build_router(engine, settings):
             connection.execute(
                 delete(VerificationRequest).where(VerificationRequest.user_id == user_id)
             )
+            purge_dating(connection, user_id)
             purge_photos(connection, settings, user_id)
             connection.execute(delete(Profile).where(Profile.user_id == user_id))
 
+    router.include_router(build_dating_router(engine, settings, current_user))
     router.include_router(build_photo_router(engine, settings, current_user))
     router.include_router(build_verification_router(engine, settings, current_user))
     return router

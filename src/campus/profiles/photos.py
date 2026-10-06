@@ -157,6 +157,11 @@ def build_photo_router(engine, settings, current_user):
             lock(conn, user_id)
             if not status_for(conn, user_id)["access_granted"]:
                 raise HTTPException(403, "Student verification required")
+            level = conn.execute(
+                select(Profile.study_level).where(Profile.user_id == user_id)
+            ).scalar_one_or_none()
+            if level not in {"bachelor", "specialist", "master"}:
+                raise HTTPException(422, "Study level required")
             if photo_count(conn, user_id) < 1:
                 raise HTTPException(422, "At least one photo required")
             conn.execute(

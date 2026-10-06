@@ -38,6 +38,7 @@ def verification_client(tmp_path):
         telegram_bot_token="123:test-msma-only",
         environment="test",
         verification_directory=tmp_path / "private",
+        profile_photo_directory=tmp_path / "photos",
     )
     engine = create_engine(url)
     with TestClient(create_app(settings)) as client:
@@ -121,7 +122,7 @@ def test_verification_gate_privacy_approval_and_identity_change(verification_cli
     assert not path.exists()
     assert client.get("/api/v1/verification", headers=owner).json()["access_granted"] is True
     assert client.get("/api/v1/profile", headers=owner).json()["university_verified"] is True
-    assert client.get("/api/v1/discovery", headers=owner).status_code == 200
+    assert client.get("/api/v1/discovery", headers=owner).status_code == 403
     assert client.get("/api/v1/discovery", headers=stranger).status_code == 403
     client.put(
         "/api/v1/profile",

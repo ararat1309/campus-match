@@ -25,10 +25,18 @@ import {
   unverified,
   type Verification,
 } from "./VerificationPanel";
-import { hasSession, request, setSession } from "./api";
+import {
+  DetailsStep,
+  DetailsSummary,
+  emptyDetails,
+  type Details,
+} from "./ProfileDetails";
+import { hasSession, request, setSession, photoBlob } from "./api";
 
 type Level = "bachelor" | "specialist" | "master";
 type Profile = {
+  details: Details;
+  registration_complete?: boolean;
   display_name: string;
   age: number | "";
   birth_date?: string | null;
@@ -45,6 +53,7 @@ const levels: Record<Level, { label: string; courses: number }> = {
 };
 const labels = { dating: "Отношения", friends: "Дружба", open: "Пока не знаю" };
 const empty: Profile = {
+  details: emptyDetails,
   display_name: "",
   age: "",
   university_name: "",
@@ -72,6 +81,8 @@ function editable(p: Profile): Profile {
   }
   const level = p.study_level || "bachelor";
   return {
+    details: { ...emptyDetails, ...p.details },
+    registration_complete: p.registration_complete,
     display_name: p.display_name,
     age,
     university_name: p.university_name,
@@ -92,6 +103,7 @@ function App() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const photosRef = useRef(photos);
   photosRef.current = photos;
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -147,11 +159,28 @@ function App() {
       const existing = preview ? saved : await request("/profile");
       const status = preview ? verification : await request("/verification");
       setVerification(status);
+      if (!preview && existing) {
+        const rows: { id: string }[] = await request("/profile/photos");
+        const loaded: Photo[] = [];
+        try {
+          for (const row of rows)
+            loaded.push({ id: row.id, url: await photoBlob(row.id) });
+        } catch (e) {
+          loaded.forEach((p) => URL.revokeObjectURL(p.url));
+          throw e;
+        }
+        photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
+        setPhotos(loaded);
+      }
       if (existing) {
         setSaved(editable(existing));
         setProfile(editable(existing));
-        if (status.access_granted) setScreen("profile");
-        else {
+        if (status.access_granted && existing.registration_complete)
+          setScreen("profile");
+        else if (status.access_granted) {
+          setStep(3);
+          setScreen("form");
+        } else {
           setStep(existing.study_level ? 2 : 1);
           setScreen("form");
         }
@@ -164,6 +193,7 @@ function App() {
   async function next(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (photoBusy) return;
     if (step === 0) {
       if (
         !profile.display_name.trim() ||
@@ -190,7 +220,7 @@ function App() {
           )
             status = unverified;
         } else {
-          await request("/profile", "PUT", profile);
+          await request("/profile", "PUT", profileInput());
           status = await request("/verification");
         }
         setSaved({ ...profile });
@@ -199,12 +229,20 @@ function App() {
       });
       return;
     }
-    if (step === 3) {
-      setStep(4);
+    if (step === 3 && photos.length === 0) {
+      setError("Добавь хотя бы одну фотографию.");
       return;
     }
-    if (step === 4)
+    if (step >= 3 && step < 7) {
+      setStep(step + 1);
+      return;
+    }
+    if (step === 7)
       await action(async () => {
+        if (!photos.length) {
+          setStep(3);
+          return;
+        }
         const status = preview ? verification : await request("/verification");
         setVerification(status);
         if (!status.access_granted) {
@@ -213,10 +251,37 @@ function App() {
         }
         const result = preview
           ? { ...profile }
-          : await request("/profile", "PUT", profile);
-        setSaved(editable(result));
+          : await request("/profile", "PUT", profileInput());
+        if (!preview) await request("/profile/complete", "POST");
+        setSaved({ ...editable(result), registration_complete: true });
         setScreen("profile");
       });
+  }
+  function profileInput() {
+    const { registration_complete: _complete, ...input } = profile;
+    return input;
+  }
+  async function uploadPhoto(file: File): Promise<Photo> {
+    if (preview)
+      return { id: crypto.randomUUID(), url: URL.createObjectURL(file) };
+    const row = await request("/profile/photos", "POST", undefined, file);
+    return { id: row.id, url: URL.createObjectURL(file) };
+  }
+  async function updatePhotos(next: Photo[]) {
+    if (!preview) {
+      for (const old of photosRef.current)
+        if (!next.some((p) => p.id === old.id))
+          await request(`/profile/photos/${old.id}`, "DELETE");
+      if (next.length)
+        await request("/profile/photos/order", "PUT", {
+          ids: next.map((p) => p.id),
+        });
+    }
+    for (const old of photosRef.current)
+      if (!next.some((p) => p.id === old.id)) URL.revokeObjectURL(old.url);
+    setPhotos(next);
+    if (!next.length)
+      setSaved((s) => (s ? { ...s, registration_complete: false } : s));
   }
   async function refresh() {
     await action(async () => {
@@ -267,6 +332,11 @@ function App() {
         setStep(2);
         return;
       }
+      if (!photos.length || !saved?.registration_complete) {
+        setStep(3);
+        setScreen("form");
+        return;
+      }
       if (!preview) await request("/discovery");
       setScreen("discovery");
     });
@@ -277,6 +347,9 @@ function App() {
     "Подтверди обучение",
     "Добавь фотографии",
     "Пара слов о тебе",
+    "Чуть ближе",
+    "Твой образ жизни",
+    "Где тебя встретить?",
   ];
   const intros = [
     "Начнём с самого простого.",
@@ -284,6 +357,9 @@ function App() {
     "Чтобы здесь были только студенты.",
     "Пусть знакомство начнётся с улыбки.",
     "Подскажи, с чего начать разговор.",
+    "Больше поводов найти общее.",
+    "Детали, которые дополняют тебя.",
+    "Возможно, мы уже сидели за соседними столиками.",
   ];
   return (
     <div className="app-shell">
@@ -294,7 +370,7 @@ function App() {
           aria-label="MSMA — на главную"
           onClick={(e) => {
             e.preventDefault();
-            if (!busy) setScreen("welcome");
+            if (!busy && !photoBusy) setScreen("welcome");
           }}
         >
           <span className="brand-icon">
@@ -360,16 +436,16 @@ function App() {
               type="button"
               className="icon-button"
               aria-label="Назад"
-              disabled={busy}
+              disabled={busy || photoBusy}
               onClick={() => (step ? setStep(step - 1) : setScreen("welcome"))}
             >
               <ArrowLeft size={22} />
             </button>
             <span>Твоя анкета</span>
-            <span>{step + 1} из 5</span>
+            <span>{step + 1} из 8</span>
           </div>
-          <div className="progress" aria-label={`Шаг ${step + 1} из 5`}>
-            {[0, 1, 2, 3, 4].map((i) => (
+          <div className="progress" aria-label={`Шаг ${step + 1} из 8`}>
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
               <span key={i} className={i <= step ? "active" : ""} />
             ))}
           </div>
@@ -493,7 +569,10 @@ function App() {
               {step === 3 && (
                 <PhotoPicker
                   photos={photos}
-                  setPhotos={setPhotos}
+                  setPhotos={updatePhotos}
+                  uploadPhoto={uploadPhoto}
+                  onBusy={setPhotoBusy}
+                  preview={preview}
                   onError={setError}
                 />
               )}
@@ -538,8 +617,19 @@ function App() {
                   <span className="counter">{profile.bio.length} / 500</span>
                 </>
               )}
-              <button type="submit" className="primary" disabled={busy}>
-                {busy ? "Сохраняем…" : step === 4 ? "Готово" : "Продолжить"}
+              {step >= 5 && (
+                <DetailsStep
+                  step={step}
+                  value={profile.details}
+                  onChange={(v) => change("details", v)}
+                />
+              )}
+              <button
+                type="submit"
+                className="primary"
+                disabled={busy || photoBusy}
+              >
+                {busy ? "Сохраняем…" : step === 7 ? "Готово" : "Продолжить"}
                 <ArrowRight size={20} />
               </button>
             </form>
@@ -593,6 +683,7 @@ function App() {
             <p className="bio">
               {saved?.bio || "Твоя история начинается здесь."}
             </p>
+            {saved && <DetailsSummary value={saved.details} />}
           </div>
           <button className="primary" onClick={discover} disabled={busy}>
             К знакомствам
@@ -613,7 +704,9 @@ function App() {
             {preview
               ? "Демо: анкета не отправлена на сервер."
               : "Анкета пока видна только тебе."}
-            {photos.length > 0 && " Фото исчезнут при обновлении страницы."}
+            {preview &&
+              photos.length > 0 &&
+              " Фото исчезнут при обновлении страницы."}
           </p>
           <div className="secondary-actions">
             <button disabled={busy} onClick={logout}>

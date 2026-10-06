@@ -487,7 +487,8 @@ legend {
   padding-left: 14px;
   background: var(--field);
 }
-.search-field input:not([type]) {
+.search-field input:not([type]),
+.search-field input[type="search"] {
   border: 0;
   background: transparent;
   margin: 0;
@@ -924,4 +925,156 @@ legend {
   .form-screen h1 {
     font-size: 29px;
   }
+}
+
+/* Photo helper must follow the grid in normal flow, including narrow screens. */
+form > .photo-help {
+  margin: 16px 0 20px;
+  line-height: 1.6;
+}
+.detail-search {
+  min-width: 0;
+}
+.selection-count {
+  float: right;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.selected-chips,
+.pet-options,
+.profile-detail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+.selected-chips button,
+.pet-options button,
+.profile-detail-chips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+}
+.selected-chips button,
+.pet-options button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.detail-results {
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin: 12px 0 20px;
+}
+.detail-results > button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 13px 14px;
+  min-height: 48px;
+}
+.detail-results > button:last-child {
+  border-bottom: 0;
+}
+.detail-results > button.chosen {
+  background: var(--accent-soft);
+}
+.detail-results > button:disabled {
+  opacity: 0.5;
+}
+.result-name {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.result-name small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 5px;
+  line-height: 1.4;
+}
+.language-flag {
+  font-size: 22px;
+}
+.check-box {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.chosen .check-box {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.category-tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.category-tabs button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+}
+.category-tabs button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.measurements {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.measurements input {
+  min-width: 0;
+}
+.favorite-summary h3 {
+  font-size: 14px;
+  margin-top: 22px;
+}
+.favorite-summary p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.detail-search legend {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.detail-search .search-field {
+  margin-bottom: 0;
 }

@@ -11,4 +11,5 @@ class Settings(BaseSettings):
     database_url: SecretStr = SecretStr("postgresql+psycopg://campus:campus@localhost:5432/campus")
     telegram_bot_token: SecretStr = SecretStr("")
     verification_directory: Path = Path(".private-verification")
+    profile_photo_directory: Path = Path(".private-profile-photos")
     auth_max_age_seconds: int = Field(default=300, ge=30, le=3600)

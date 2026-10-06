@@ -5,9 +5,15 @@ export function PhotoPicker({
   photos,
   setPhotos,
   onError,
+  uploadPhoto,
+  onBusy,
+  preview,
 }: {
   photos: Photo[];
-  setPhotos: (photos: Photo[]) => void;
+  setPhotos: (photos: Photo[]) => Promise<void>;
+  uploadPhoto: (file: File) => Promise<Photo>;
+  onBusy: (busy: boolean) => void;
+  preview: boolean;
   onError: (message: string) => void;
 }) {
   const adding = useRef(false);
@@ -19,6 +25,22 @@ export function PhotoPicker({
       mounted.current = false;
     };
   }, []);
+  async function update(next: Photo[]) {
+    if (adding.current) return;
+    adding.current = true;
+    setBusy(true);
+    onBusy(true);
+    try {
+      await setPhotos(next);
+      onError("");
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      adding.current = false;
+      setBusy(false);
+      onBusy(false);
+    }
+  }
   async function add(files: FileList | null) {
     if (!files || adding.current) return;
     if (files.length + photos.length > 6) {
@@ -27,6 +49,7 @@ export function PhotoPicker({
     }
     adding.current = true;
     setBusy(true);
+    onBusy(true);
     const added: Photo[] = [];
     try {
       for (const file of Array.from(files)) {
@@ -43,19 +66,26 @@ export function PhotoPicker({
           throw new Error(
             "Фото слишком большое. Выбери изображение до 24 мегапикселей.",
           );
-        added.push({ id: crypto.randomUUID(), url: URL.createObjectURL(file) });
+        added.push(await uploadPhoto(file));
       }
       if (!mounted.current) {
         added.forEach((p) => URL.revokeObjectURL(p.url));
         return;
       }
-      setPhotos([...photos, ...added]);
+      await setPhotos([...photos, ...added]);
       onError("");
     } catch (error) {
-      added.forEach((p) => URL.revokeObjectURL(p.url));
+      if (mounted.current && added.length) {
+        try {
+          await setPhotos([...photos, ...added]);
+        } catch {
+          /* Retry via reopening the profile. */
+        }
+      }
       if (mounted.current) onError((error as Error).message);
     } finally {
       adding.current = false;
+      onBusy(false);
       if (mounted.current) setBusy(false);
     }
   }
@@ -71,8 +101,7 @@ export function PhotoPicker({
               disabled={busy}
               aria-label={`Удалить фото ${i + 1}`}
               onClick={() => {
-                URL.revokeObjectURL(photo.url);
-                setPhotos(photos.filter((p) => p.id !== photo.id));
+                void update(photos.filter((p) => p.id !== photo.id));
               }}
             >
               <X size={16} />
@@ -86,7 +115,10 @@ export function PhotoPicker({
                 disabled={busy}
                 aria-label={`Сделать фото ${i + 1} главным`}
                 onClick={() =>
-                  setPhotos([photo, ...photos.filter((p) => p.id !== photo.id)])
+                  void update([
+                    photo,
+                    ...photos.filter((p) => p.id !== photo.id),
+                  ])
                 }
               >
                 <Star size={13} /> Главным
@@ -117,7 +149,7 @@ export function PhotoPicker({
           </div>
         ))}
       </div>
-      <p className="field-hint">
+      <p className="field-hint photo-help">
         До 6 фото · JPEG, PNG, WebP · до 5 МБ каждое.
         <br />
         Главное фото — то, на котором хорошо видно тебя.
@@ -125,8 +157,9 @@ export function PhotoPicker({
       <div className="note">
         <Camera size={21} />
         <p>
-          Пока примеряем фото на этом устройстве. Они не загружаются на сервер и
-          исчезнут при обновлении страницы.
+          {preview
+            ? "В демо фото остаются на этой странице и исчезнут после обновления."
+            : "Фото сохранены в твоей личной анкете. Главное фото можно поменять."}
         </p>
       </div>
     </>

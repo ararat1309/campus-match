@@ -79,7 +79,7 @@ export function UniversityPicker({
       {open && (
         <div className="university-results">
           <div className="result-caption">
-            {value ? "РЕЗУЛЬТАТЫ ПОИСКА" : "ВУЗЫ МОСКВЫ"}
+            {value ? "РЕЗУЛЬТАТЫ ПОИСКА" : "МОСКВА И ОБЛАСТЬ"}
           </div>
           <div id="university-options" role="listbox" aria-label="Вузы Москвы">
             {options.map((u, i) => (
@@ -94,7 +94,9 @@ export function UniversityPicker({
                 onClick={() => choose(u.name)}
               >
                 <strong>{u.short}</strong>
-                <span>{u.name}</span>
+                <span>
+                  {u.name} · {u.city}
+                </span>
               </button>
             ))}
           </div>
@@ -107,7 +109,7 @@ export function UniversityPicker({
       )}
       {selected && !open && (
         <p className="selected-university">
-          <Check size={15} /> {selected.short} · Москва
+          <Check size={15} /> {selected.short} · {selected.city}
         </p>
       )}
       <p className="field-hint">

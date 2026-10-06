@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, case, delete, exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from campus.billing.service import consume, status
 from campus.dating.service import (
     blocked,
     chat_access,
@@ -16,12 +17,25 @@ from campus.dating.service import (
     person,
     require_ready,
 )
-from campus.models import ChatMessage, Conversation, Profile, ProfilePhoto, Swipe, User, UserBlock
+from campus.models import (
+    ChatMessage,
+    ClubUse,
+    Conversation,
+    Profile,
+    ProfilePhoto,
+    Swipe,
+    User,
+    UserBlock,
+)
 from campus.verification.storage import LocalDocumentStore
 
 
 class SwipeInput(BaseModel):
     kind: Literal["pass", "like", "superlike"]
+
+
+class UndoInput(BaseModel):
+    request_id: UUID
 
 
 class MessageInput(BaseModel):
@@ -103,6 +117,8 @@ def build_dating_router(engine, settings, current_user):
             prior = conn.execute(
                 select(Swipe.kind).where(Swipe.actor_id == actor, Swipe.target_id == target)
             ).scalar_one_or_none()
+            if value.kind == "superlike" and prior != "superlike":
+                consume(conn, actor, "superlike")
             if prior == "pass" and value.kind != "pass":
                 conn.execute(
                     update(Swipe)
@@ -131,10 +147,20 @@ def build_dating_router(engine, settings, current_user):
             return {"matched": mutual, "conversation_id": str(cid) if cid else None}
 
     @router.post("/swipes/undo")
-    def undo(actor: Annotated[UUID, Depends(owner)]):
+    def undo(value: UndoInput, actor: Annotated[UUID, Depends(owner)]):
         with engine.begin() as conn:
             conn.execute(select(User.id).where(User.id == actor).with_for_update()).one()
             require_ready(conn, actor)
+            previous = conn.execute(
+                select(ClubUse.target_id).where(
+                    ClubUse.user_id == actor, ClubUse.request_id == value.request_id
+                )
+            ).scalar_one_or_none()
+            if previous:
+                require_ready(conn, previous)
+                if conn.execute(select(blocked(actor, previous))).scalar_one():
+                    raise HTTPException(404, "Profile unavailable")
+                return person(conn, previous)
             latest = (
                 conn.execute(
                     select(Swipe.__table__)
@@ -151,6 +177,10 @@ def build_dating_router(engine, settings, current_user):
             require_ready(conn, target)
             if conn.execute(select(blocked(actor, target))).scalar_one():
                 raise HTTPException(404, "Profile unavailable")
+            consume(conn, actor, "rewind")
+            conn.execute(
+                insert(ClubUse).values(user_id=actor, request_id=value.request_id, target_id=target)
+            )
             conn.execute(delete(Swipe).where(Swipe.actor_id == actor, Swipe.target_id == target))
             return person(conn, target)
 
@@ -162,6 +192,8 @@ def build_dating_router(engine, settings, current_user):
     ):
         with engine.connect() as conn:
             require_ready(conn, actor)
+            if not status(conn, actor)["active"]:
+                return {"locked": True, "items": [], "next_cursor": None}
             target_col = Swipe.actor_id if direction == "incoming" else Swipe.target_id
             owner_col = Swipe.target_id if direction == "incoming" else Swipe.actor_id
             query = (
@@ -243,6 +275,8 @@ def build_dating_router(engine, settings, current_user):
                 row["requester_id"] != actor or (has_message and not retry)
             ):
                 raise HTTPException(409, "Wait for the recipient to accept")
+            if not row["accepted"] and not has_message:
+                consume(conn, actor, "instant")
             add_message(conn, cid, actor, value)
             return {"conversation_id": str(cid)}
 

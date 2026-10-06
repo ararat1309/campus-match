@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
 from campus.auth.telegram import InvalidTelegramData, validate_init_data
+from campus.billing.routes import build_billing_router
 from campus.dating.routes import build_dating_router
 from campus.dating.service import purge_dating
 from campus.models import AuthExchange, AuthSession, Profile, User, VerificationRequest
@@ -173,6 +174,7 @@ def build_router(engine, settings):
             purge_photos(connection, settings, user_id)
             connection.execute(delete(Profile).where(Profile.user_id == user_id))
 
+    router.include_router(build_billing_router(engine, settings, current_user))
     router.include_router(build_dating_router(engine, settings, current_user))
     router.include_router(build_photo_router(engine, settings, current_user))
     router.include_router(build_verification_router(engine, settings, current_user))

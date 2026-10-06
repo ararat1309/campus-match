@@ -82,6 +82,9 @@ def pair_lock(conn, actor, target):
 
 
 def person(conn, user_id):
+    from campus.billing.service import status
+
+    club = status(conn, user_id)
     p = conn.execute(select(Profile.__table__).where(Profile.user_id == user_id)).mappings().one()
     photos = (
         conn.execute(
@@ -93,6 +96,7 @@ def person(conn, user_id):
         .all()
     )
     return {
+        "club": club["style"] if club["active"] else None,
         "id": str(user_id),
         "display_name": p["display_name"],
         "age": age_on(p["birth_date"], datetime.now(UTC).date()) if p["birth_date"] else p["age"],

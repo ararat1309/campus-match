@@ -134,3 +134,38 @@ class UserBlock(Base):
     __tablename__ = "user_blocks"
     actor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
     target_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
+
+class ClubGrant(Base):
+    __tablename__ = "club_grants"
+    charge_id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    product: Mapped[str] = mapped_column(String(20))
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    superlike: Mapped[int] = mapped_column(server_default="0")
+    rewind: Mapped[int] = mapped_column(server_default="0")
+    instant: Mapped[int] = mapped_column(server_default="0")
+    revoked: Mapped[bool] = mapped_column(server_default="false")
+
+
+class ClubStyle(Base):
+    __tablename__ = "club_styles"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    plate: Mapped[str] = mapped_column(String(12), unique=True)
+    palette: Mapped[str] = mapped_column(String(20), server_default="champagne")
+
+
+class ClubOrder(Base):
+    __tablename__ = "club_orders"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    product: Mapped[str] = mapped_column(String(20))
+    stars: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ClubUse(Base):
+    __tablename__ = "club_uses"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    request_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    target_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))

@@ -1,14 +1,8 @@
 import uuid
 
 import pytest
+from factories import create_student, draft, picture, request_id
 from pydantic import ValidationError
-from test_onboarding import draft
-from test_student_verification import (  # noqa: F401
-    create_student,
-    picture,
-    request_id,
-    verification_client,
-)
 
 from campus.profiles.schemas import ProfileInput
 from campus.verification.service import review
@@ -34,7 +28,7 @@ def test_invalid_profile_details(details):
 
 
 @pytest.mark.integration
-def test_required_photo_persistence_isolation_limits_and_completion(verification_client):  # noqa: F811
+def test_required_photo_persistence_isolation_limits_and_completion(verification_client):
     client, engine, settings = verification_client
     owner = create_student(client)
     other = create_student(client)

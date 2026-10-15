@@ -1,4 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
+const focusable =
+  'button:not(:disabled),textarea:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],[tabindex]:not([tabindex="-1"])';
 export function Dialog({
   title,
   className,
@@ -13,10 +15,13 @@ export function Dialog({
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    panel.current
-      ?.querySelector<HTMLElement>("textarea,button:not(:disabled)")
-      ?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    (
+      panel.current?.querySelector<HTMLElement>(focusable) || panel.current
+    )?.focus();
     return () => {
+      document.body.style.overflow = overflow;
       if (previous?.isConnected) previous.focus();
     };
   }, []);
@@ -26,6 +31,7 @@ export function Dialog({
         className={className}
         ref={panel}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-label={title}
         onKeyDown={(e) => {
@@ -35,13 +41,14 @@ export function Dialog({
           }
           if (e.key === "Tab") {
             const elements = Array.from(
-              panel.current?.querySelectorAll<HTMLElement>(
-                "button:not(:disabled),textarea:not(:disabled),input:not(:disabled)",
-              ) || [],
+              panel.current?.querySelectorAll<HTMLElement>(focusable) || [],
             );
             const first = elements[0],
               last = elements.at(-1);
-            if (e.shiftKey && document.activeElement === first) {
+            if (!elements.length) {
+              e.preventDefault();
+              panel.current?.focus();
+            } else if (e.shiftKey && document.activeElement === first) {
               e.preventDefault();
               last?.focus();
             } else if (!e.shiftKey && document.activeElement === last) {

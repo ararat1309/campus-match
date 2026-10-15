@@ -3,16 +3,15 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from factories import student
 from sqlalchemy import insert, select, update
-from test_dating import student
-from test_student_verification import verification_client  # noqa: F401
 
 from campus.billing.telegram import apply_update
 from campus.models import ClubGrant, ClubOrder, User
 
 
 @pytest.mark.integration
-def test_paywall_credits_and_atomic_retries(verification_client):  # noqa: F811
+def test_paywall_credits_and_atomic_retries(verification_client):
     client, engine, settings = verification_client
     a, aid, _ = student(client, engine, settings, premium=False)
     b, bid, _ = student(client, engine, settings, premium=False)
@@ -71,10 +70,10 @@ def test_paywall_credits_and_atomic_retries(verification_client):  # noqa: F811
 
 
 @pytest.mark.integration
-def test_plate_uniqueness_expiry_and_undo(verification_client):  # noqa: F811
+def test_plate_uniqueness_expiry_and_undo(verification_client):
     client, engine, settings = verification_client
-    a, aid, _ = student(client, engine, settings)
-    b, bid, _ = student(client, engine, settings)
+    a, aid, _ = student(client, engine, settings, premium=True)
+    b, bid, _ = student(client, engine, settings, premium=True)
     seed = uuid.uuid4().int
     letters = "АВЕКМНОРСТУХ"
     number = (
@@ -110,7 +109,7 @@ def test_plate_uniqueness_expiry_and_undo(verification_client):  # noqa: F811
 
 
 @pytest.mark.integration
-def test_payment_is_idempotent_validated_and_revocable(verification_client):  # noqa: F811
+def test_payment_is_idempotent_validated_and_revocable(verification_client):
     client, engine, settings = verification_client
     a, aid, _ = student(client, engine, settings, premium=False)
     oid = uuid.uuid4()
@@ -147,7 +146,7 @@ def test_payment_is_idempotent_validated_and_revocable(verification_client):  # 
 
 
 @pytest.mark.integration
-def test_last_credit_race_and_rejected_receipt(verification_client):  # noqa: F811
+def test_last_credit_race_and_rejected_receipt(verification_client):
     from fastapi import HTTPException
 
     client, engine, settings = verification_client
@@ -190,3 +189,40 @@ def test_last_credit_race_and_rejected_receipt(verification_client):  # noqa: F8
                 },
             )
     assert not client.get("/api/v1/club", headers=a).json()["active"]
+
+
+@pytest.mark.integration
+def test_background_without_plate_shared_publicly_and_hidden_after_expiry(verification_client):
+    from campus.dating.service import people
+
+    client, engine, settings = verification_client
+    a, aid, _ = student(client, engine, settings, premium=True)
+    b, _, _ = student(client, engine, settings, premium=False)
+    payload = {"palette": "emerald", "pattern": "emoji", "emoji": "👩🏽‍🎓"}
+    assert client.put("/api/v1/club/style", headers=b, json=payload).status_code == 402
+    response = client.put("/api/v1/club/style", headers=a, json=payload)
+    assert response.status_code == 200
+    appearance = {"plate": None, **payload}
+    assert response.json()["style"] == appearance
+    assert client.get("/api/v1/club", headers=a).json()["style"] == appearance
+    with engine.connect() as conn:
+        assert people(conn, [uuid.UUID(aid)])[uuid.UUID(aid)]["club"] == appearance
+    for invalid in ({"palette": "url(evil)"}, {"pattern": "unknown"}, {"emoji": "<script>"}):
+        assert (
+            client.put("/api/v1/club/style", headers=a, json={**payload, **invalid}).status_code
+            == 422
+        )
+    for emoji in ("🇷🇺", "1️⃣", "🦋", "🫶🏽", "⬛", "‼️"):
+        assert (
+            client.put(
+                "/api/v1/club/style", headers=a, json={**payload, "emoji": emoji}
+            ).status_code
+            == 200
+        )
+    with engine.begin() as conn:
+        conn.execute(
+            update(ClubGrant).where(ClubGrant.user_id == uuid.UUID(aid)).values(revoked=True)
+        )
+    with engine.connect() as conn:
+        assert people(conn, [uuid.UUID(aid)])[uuid.UUID(aid)]["club"] is None
+    assert client.put("/api/v1/club/style", headers=a, json=payload).status_code == 402

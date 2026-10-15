@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -7,6 +7,8 @@ from sqlalchemy.dialects.postgresql import insert
 
 from campus.models import (
     ChatMessage,
+    ClubGrant,
+    ClubStyle,
     Conversation,
     Profile,
     ProfilePhoto,
@@ -16,6 +18,7 @@ from campus.models import (
     VerificationRequest,
 )
 from campus.profiles.schemas import age_on
+from campus.verification.policy import APPROVAL_TTL
 
 
 def eligible():
@@ -31,7 +34,7 @@ def eligible():
         select(VerificationRequest.id).where(
             VerificationRequest.id == latest,
             VerificationRequest.status == "approved",
-            VerificationRequest.reviewed_at > datetime.now(UTC) - timedelta(days=180),
+            VerificationRequest.reviewed_at > datetime.now(UTC) - APPROVAL_TTL,
         )
     )
     return and_(
@@ -81,33 +84,65 @@ def pair_lock(conn, actor, target):
     return ids
 
 
-def person(conn, user_id):
-    from campus.billing.service import status
-
-    club = status(conn, user_id)
-    p = conn.execute(select(Profile.__table__).where(Profile.user_id == user_id)).mappings().one()
-    photos = (
-        conn.execute(
-            select(ProfilePhoto.id)
-            .where(ProfilePhoto.user_id == user_id)
-            .order_by(ProfilePhoto.position, ProfilePhoto.id)
-        )
-        .scalars()
-        .all()
-    )
-    return {
-        "club": club["style"] if club["active"] else None,
-        "id": str(user_id),
-        "display_name": p["display_name"],
-        "age": age_on(p["birth_date"], datetime.now(UTC).date()) if p["birth_date"] else p["age"],
-        "university_name": p["university_name"],
-        "study_level": p["study_level"],
-        "course": p["course"],
-        "bio": p["bio"],
-        "intent": p["intent"],
-        "details": p["details"],
-        "photos": [str(pid) for pid in photos],
+def people(conn, user_ids):
+    """Load already-authorized cards in three queries, independent of page size."""
+    ids = list(dict.fromkeys(user_ids))
+    if not ids:
+        return {}
+    profiles = conn.execute(select(Profile.__table__).where(Profile.user_id.in_(ids))).mappings()
+    today = datetime.now(UTC).date()
+    result = {
+        p["user_id"]: {
+            "club": None,
+            "id": str(p["user_id"]),
+            "display_name": p["display_name"],
+            "age": age_on(p["birth_date"], today) if p["birth_date"] else p["age"],
+            "university_name": p["university_name"],
+            "study_level": p["study_level"],
+            "course": p["course"],
+            "bio": p["bio"],
+            "intent": p["intent"],
+            "details": p["details"],
+            "photos": [],
+        }
+        for p in profiles
     }
+    for row in conn.execute(
+        select(ProfilePhoto.user_id, ProfilePhoto.id)
+        .where(ProfilePhoto.user_id.in_(ids))
+        .order_by(ProfilePhoto.position, ProfilePhoto.id)
+    ):
+        if row.user_id in result:
+            result[row.user_id]["photos"].append(str(row.id))
+    active = exists(
+        select(ClubGrant.charge_id).where(
+            ClubGrant.user_id == ClubStyle.user_id,
+            ClubGrant.product == "club",
+            ClubGrant.revoked.is_(False),
+            ClubGrant.expires_at > datetime.now(UTC),
+        )
+    )
+    for row in conn.execute(
+        select(
+            ClubStyle.user_id,
+            ClubStyle.plate,
+            ClubStyle.palette,
+            ClubStyle.pattern,
+            ClubStyle.emoji,
+        ).where(ClubStyle.user_id.in_(ids), active)
+    ):
+        if row.user_id in result:
+            result[row.user_id]["club"] = {
+                "plate": row.plate,
+                "palette": row.palette,
+                "pattern": row.pattern,
+                "emoji": row.emoji,
+            }
+    return result
+
+
+def person(conn, user_id):
+    return people(conn, [user_id])[user_id]
 
 
 def conversation(conn, actor, target, matched=False):

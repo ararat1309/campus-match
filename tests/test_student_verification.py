@@ -5,73 +5,17 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from factories import create_student, draft, picture, request_id
 from fastapi.testclient import TestClient
 from PIL import Image
 from pydantic import ValidationError
-from sqlalchemy import create_engine, select, update
-from test_onboarding import draft, login
+from sqlalchemy import select, update
 
-from campus.config import Settings
 from campus.main import create_app
 from campus.models import VerificationRequest
 from campus.profiles.schemas import ProfileInput
 from campus.verification.service import cleanup, review
 from campus.verification.storage import LocalDocumentStore, sanitize_image
-
-
-def picture():
-    output = io.BytesIO()
-    image = Image.new("RGB", (80, 80), "orange")
-    exif = Image.Exif()
-    exif[270] = "PRIVATE_METADATA"
-    image.save(output, "JPEG", exif=exif)
-    return output.getvalue()
-
-
-@pytest.fixture
-def verification_client(tmp_path):
-    url = os.getenv("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("PostgreSQL integration requires TEST_DATABASE_URL")
-    settings = Settings(
-        database_url=url,
-        telegram_bot_token="123:test-msma-only",
-        environment="test",
-        verification_directory=tmp_path / "private",
-        profile_photo_directory=tmp_path / "photos",
-    )
-    engine = create_engine(url)
-    with TestClient(create_app(settings)) as client:
-        yield client, engine, settings
-    engine.dispose()
-
-
-def create_student(client):
-    headers, _ = login(client)
-    assert (
-        client.put(
-            "/api/v1/profile", headers=headers, json=draft(study_level="bachelor")
-        ).status_code
-        == 200
-    )
-    return headers
-
-
-def request_id(engine, headers):
-    # Test-only lookup through the same token hash relationship, no API leaks IDs.
-    import hashlib
-
-    from campus.models import AuthSession
-
-    with engine.connect() as connection:
-        return connection.execute(
-            select(VerificationRequest.id)
-            .join(AuthSession, AuthSession.user_id == VerificationRequest.user_id)
-            .where(
-                AuthSession.token_hash
-                == hashlib.sha256(headers["Authorization"][7:].encode()).hexdigest()
-            )
-        ).scalar_one()
 
 
 @pytest.mark.parametrize("level,limit", [("bachelor", 4), ("specialist", 5), ("master", 2)])

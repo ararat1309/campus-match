@@ -104,3 +104,26 @@ age/nullable birth_date и healthcheck. Не откатывать БД и не �
 совместимой сборки с сохранённой проверкой прав. Не удалять платежные grants и
 закреплённые номера через downgrade. Продажи в этой версии выключены, webhook
 не зарегистрирован. Git checkpoint не содержит БД, секретов и пользовательских фото.
+
+### Reuse refactor checkpoint (2026-10-08)
+
+Run `npm --prefix web ci`, `npm --prefix web run test`,
+`npm --prefix web run build`, and `npm --prefix web audit --audit-level=high`
+in addition to backend checks. The frontend suite covers registration, required
+photos, degree/course resets, matching/chat, retry IDs, poll cancellation,
+photo reconciliation, and failed entitlement refreshes. These tests use jsdom;
+retain a real-browser smoke check for layout, touch gestures and Telegram WebView.
+
+The atomic photo-list endpoint requires deploying the matching backend before
+or together with the new frontend. Older photo clients remain supported. The
+schema stays at 0007. The prepared workflow patch adds archives for `checkpoint-*` tags;
+restore PostgreSQL and private files separately when needed.
+
+## Совместимость схемы 0008
+
+Добавлены `club_styles.pattern` и `emoji`; `plate` теперь допускает NULL, поэтому
+оформление доступно до выбора номера. Существующие номера не меняются. Применить
+`alembic upgrade head` до запуска новой версии. Старый сервер с точной проверкой
+0007 не пройдёт readiness на 0008, а старый клиент не поддерживает новые цвета и
+профиль без номера: перед откатом подготовить совместимую сборку, сохранив данные.
+Автоматический downgrade запрещён. Git checkpoint сохраняет код, а не БД и фото.

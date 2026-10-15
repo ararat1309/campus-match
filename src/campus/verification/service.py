@@ -1,12 +1,14 @@
 """Student status is granted by a reviewer, never by an uploaded file alone."""
 
+import logging
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from fastapi import HTTPException
 from sqlalchemy import select, update
 
 from campus.models import Profile, User, VerificationRequest
+from campus.verification.policy import APPROVAL_TTL, PENDING_TTL
 from campus.verification.storage import LocalDocumentStore, sanitize_image
 
 
@@ -28,9 +30,9 @@ def status_for(connection, user_id):
     if not row:
         return {"status": "not_submitted", "reason": "", "access_granted": False}
     status = row["status"]
-    if status == "pending" and row["created_at"] < datetime.now(UTC) - timedelta(hours=48):
+    if status == "pending" and row["created_at"] < datetime.now(UTC) - PENDING_TTL:
         status = "expired"
-    if status == "approved" and row["reviewed_at"] < datetime.now(UTC) - timedelta(days=180):
+    if status == "approved" and row["reviewed_at"] < datetime.now(UTC) - APPROVAL_TTL:
         status = "expired"
     return {"status": status, "reason": row["reason"], "access_granted": status == "approved"}
 
@@ -125,7 +127,7 @@ def review(engine, settings, request_id, decision, reviewer, reason=""):
 
 def cleanup(engine, settings):
     store = LocalDocumentStore(settings.verification_directory)
-    cutoff = datetime.now(UTC) - timedelta(hours=48)
+    cutoff = datetime.now(UTC) - PENDING_TTL
     with engine.begin() as connection:
         connection.execute(
             update(VerificationRequest)
@@ -164,8 +166,7 @@ def cleanup(engine, settings):
             store.delete(key)
 
 
-def purge_user_documents(connection, settings, user_id):
-    store = LocalDocumentStore(settings.verification_directory)
+def purge_user_documents(connection, user_id):
     rows = connection.execute(
         select(VerificationRequest.id, VerificationRequest.document_key).where(
             VerificationRequest.user_id == user_id,
@@ -173,10 +174,19 @@ def purge_user_documents(connection, settings, user_id):
             VerificationRequest.document_key.is_not(None),
         )
     ).all()
-    for request_id, key in rows:
-        store.delete(key)
+    for request_id, _ in rows:
         connection.execute(
             update(VerificationRequest)
             .where(VerificationRequest.id == request_id)
             .values(document_key=None)
         )
+    return [key for _, key in rows]
+
+
+def delete_document_files(settings, keys):
+    store = LocalDocumentStore(settings.verification_directory)
+    for key in keys:
+        try:
+            store.delete(key)
+        except OSError:
+            logging.getLogger(__name__).warning("Document file cleanup deferred")

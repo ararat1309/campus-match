@@ -151,8 +151,10 @@ class ClubGrant(Base):
 class ClubStyle(Base):
     __tablename__ = "club_styles"
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
-    plate: Mapped[str] = mapped_column(String(12), unique=True)
+    plate: Mapped[str | None] = mapped_column(String(12), unique=True)
     palette: Mapped[str] = mapped_column(String(20), server_default="champagne")
+    pattern: Mapped[str] = mapped_column(String(20), server_default="solid")
+    emoji: Mapped[str | None] = mapped_column(String(64))
 
 
 class ClubOrder(Base):

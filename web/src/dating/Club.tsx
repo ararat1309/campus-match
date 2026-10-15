@@ -1,3 +1,4 @@
+import { ProfileSurface, styleCatalog } from "./ProfileSurface";
 import { useState } from "react";
 import {
   Crown,
@@ -8,18 +9,9 @@ import {
 } from "lucide-react";
 import { Dialog } from "./Dialog";
 import { request } from "../api";
-export type ClubState = {
-  active: boolean;
-  expires_at: string | null;
-  credits: { superlike: number; rewind: number; instant: number };
-  style: { plate: string; palette: string } | null;
-};
-export const emptyClub: ClubState = {
-  active: false,
-  expires_at: null,
-  credits: { superlike: 0, rewind: 0, instant: 0 },
-  style: null,
-};
+import { emptyClub, type ClubState } from "./clubModel";
+export { emptyClub, type ClubState } from "./clubModel";
+import { useAsyncAction } from "../shared/useAsyncAction";
 export function ClubPanel({
   value,
   preview,
@@ -33,12 +25,13 @@ export function ClubPanel({
 }) {
   const [plate, setPlate] = useState(value.style?.plate || "");
   const [palette, setPalette] = useState(value.style?.palette || "champagne");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pattern, setPattern] = useState(value.style?.pattern || "solid");
+  const [emoji, setEmoji] = useState(value.style?.emoji || "✨");
+  const [saved, setSaved] = useState(false);
+  const { error, busy, run } = useAsyncAction();
   async function save() {
-    setBusy(true);
-    setError("");
-    try {
+    setSaved(false);
+    await run(async () => {
       const normalized = plate
         .toUpperCase()
         .replace(/\s/g, "")
@@ -47,6 +40,7 @@ export function ClubPanel({
           (c) => "АВЕКМНОРСТУХ"["ABEKMHOPCTYX".indexOf(c)],
         );
       if (
+        normalized &&
         !/^[АВЕКМНОРСТУХ]\d{3}[АВЕКМНОРСТУХ]{2}(77|97|99|177|197|199|777|797|799)$/.test(
           normalized,
         )
@@ -56,16 +50,34 @@ export function ClubPanel({
         );
       if (preview && ["А777АА777", "М001ММ177"].includes(normalized))
         throw new Error("Этот номер уже занят. Выбери другой.");
+      if (
+        pattern === "emoji" &&
+        (!emoji.trim() ||
+          !/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(
+            emoji,
+          ))
+      )
+        throw new Error("Выбери эмодзи для узора.");
       onChange(
         preview
-          ? { ...value, style: { plate: normalized, palette } }
-          : await request("/club/style", "PUT", { plate: normalized, palette }),
+          ? {
+              ...value,
+              style: {
+                plate: normalized || null,
+                palette,
+                pattern,
+                emoji: pattern === "emoji" ? emoji : null,
+              },
+            }
+          : await request<ClubState>("/club/style", "PUT", {
+              plate: normalized || null,
+              palette,
+              pattern,
+              emoji: pattern === "emoji" ? emoji : null,
+            }),
       );
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+      setSaved(true);
+    });
   }
   return (
     <Dialog
@@ -78,7 +90,10 @@ export function ClubPanel({
       <button className="text-button" disabled={busy} onClick={onClose}>
         Закрыть
       </button>
-      <div className={`club-membership ${palette}`}>
+      <ProfileSurface
+        className="style-preview"
+        appearance={{ plate: plate || null, palette, pattern, emoji }}
+      >
         <Crown size={26} />
         <span>MSMA CLUB</span>
         <h2>
@@ -89,7 +104,7 @@ export function ClubPanel({
         <div className="club-number-preview">
           {value.style?.plate || plate.toUpperCase() || "А777АА777"}
         </div>
-      </div>
+      </ProfileSurface>
       <p>
         {value.active
           ? "Club активен"
@@ -118,34 +133,104 @@ export function ClubPanel({
             {value.credits.rewind} · сообщения — {value.credits.instant}
           </p>
           <label>
-            Твой уникальный номер
+            Твой уникальный номер (по желанию)
             <input
               aria-label="Номер Club"
               value={plate}
-              disabled={busy || !!value.style}
+              disabled={busy || !!value.style?.plate}
               placeholder="А777АА777"
               onChange={(e) => setPlate(e.target.value)}
             />
           </label>
           <p className="hint">
-            Виртуальный номер MSMA. После выбора закрепляется навсегда; цвета
-            можно менять.
+            Виртуальный номер MSMA. После выбора закрепляется навсегда. Фон и
+            узор можно менять в любое время.
           </p>
-          <div className="club-palettes">
-            {[
-              ["champagne", "Шампань"],
-              ["graphite", "Графит"],
-              ["burgundy", "Бордо"],
-            ].map(([id, label]) => (
+          <h3>Цвет анкеты</h3>
+          <div className="style-swatches">
+            {styleCatalog.palettes.map((p) => (
               <button
-                key={id}
-                aria-pressed={palette === id}
-                onClick={() => setPalette(id)}
+                key={p.id}
+                disabled={busy}
+                aria-pressed={palette === p.id}
+                onClick={() => {
+                  setPalette(p.id);
+                  setSaved(false);
+                }}
               >
-                {label}
+                <i style={{ background: p.background }} />
+                {p.name}
               </button>
             ))}
           </div>
+          <h3>Узор</h3>
+          <div className="style-patterns">
+            {styleCatalog.patterns.map((p) => (
+              <button
+                key={p.id}
+                disabled={busy}
+                aria-pressed={pattern === p.id}
+                onClick={() => {
+                  setPattern(p.id);
+                  setSaved(false);
+                }}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+          {pattern === "emoji" && (
+            <div>
+              <label>
+                Твой эмодзи
+                <input
+                  aria-label="Эмодзи для узора"
+                  value={emoji}
+                  maxLength={64}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setEmoji(e.target.value);
+                    setSaved(false);
+                  }}
+                  placeholder="Например, 🍒"
+                />
+              </label>
+              <div className="emoji-options">
+                {[
+                  "✨",
+                  "🍒",
+                  "🦋",
+                  "💎",
+                  "🌸",
+                  "🪩",
+                  "🧿",
+                  "🐆",
+                  "🤍",
+                  "🥂",
+                ].map((e) => (
+                  <button
+                    key={e}
+                    disabled={busy}
+                    aria-label={`Узор ${e}`}
+                    onClick={() => {
+                      setEmoji(e);
+                      setSaved(false);
+                    }}
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">
+                Выбери любой эмодзи на клавиатуре — в том числе флаг или
+                составной эмодзи.
+              </p>
+            </div>
+          )}
+          <p className="hint">
+            Такой фон увидят и в твоём профиле, и в знакомствах. Фото останется
+            без узора.
+          </p>
           <button
             className="primary"
             disabled={busy}
@@ -174,6 +259,7 @@ export function ClubPanel({
       {preview && (
         <button
           className="secondary"
+          disabled={busy}
           onClick={() =>
             onChange(
               value.active
@@ -190,6 +276,11 @@ export function ClubPanel({
             ? "Демо: выключить Club"
             : "Демо: примерить Club бесплатно"}
         </button>
+      )}
+      {saved && (
+        <p role="status" className="style-success">
+          Оформление сохранено
+        </p>
       )}
       {error && (
         <p role="alert" className="error">

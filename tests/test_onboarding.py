@@ -1,14 +1,11 @@
 import hashlib
-import hmac
-import json
 import os
-import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
-from urllib.parse import urlencode
 
 import pytest
+from factories import draft, init_data, login
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import create_engine, update
@@ -19,30 +16,6 @@ from campus.models import AuthSession
 from campus.profiles.schemas import ProfileInput, age_on
 
 TOKEN = "123:test-msma-only"
-
-
-def init_data(telegram_id, query_id=None):
-    fields = {
-        "auth_date": str(int(time.time())),
-        "query_id": query_id or str(uuid.uuid4()),
-        "user": json.dumps({"id": telegram_id, "first_name": "Anna"}),
-    }
-    secret = hmac.digest(b"WebAppData", TOKEN.encode(), hashlib.sha256)
-    check = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
-    fields["hash"] = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
-    return urlencode(fields)
-
-
-def draft(**changes):
-    return {
-        "display_name": "Anna",
-        "birth_date": "2000-01-02",
-        "university_name": "Test Uni",
-        "course": 2,
-        "bio": "Coffee and books",
-        "intent": "friends",
-        **changes,
-    }
 
 
 def test_age_boundary_and_leap_day():
@@ -77,14 +50,6 @@ def client():
         pytest.skip("PostgreSQL integration requires TEST_DATABASE_URL")
     with TestClient(create_app(Settings(database_url=url, telegram_bot_token=TOKEN))) as client:
         yield client
-
-
-def login(client, telegram_id=None):
-    raw = init_data(telegram_id or uuid.uuid4().int % (2**50))
-    response = client.post("/api/v1/auth/telegram/session", json={"init_data": raw})
-    assert response.status_code == 200, response.text
-    token = response.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}, raw
 
 
 @pytest.mark.integration

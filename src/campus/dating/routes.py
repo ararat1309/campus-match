@@ -2,11 +2,12 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, case, delete, exists, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from campus.auth.dependencies import owner_dependency
 from campus.billing.service import consume, status
 from campus.dating.service import (
     blocked,
@@ -14,6 +15,7 @@ from campus.dating.service import (
     conversation,
     eligible,
     pair_lock,
+    people,
     person,
     require_ready,
 )
@@ -47,9 +49,7 @@ class MessageInput(BaseModel):
 def build_dating_router(engine, settings, current_user):
     router = APIRouter()
 
-    def owner(authorization: str | None = Header(default=None)):
-        with engine.connect() as conn:
-            return current_user(conn, authorization)[0]
+    owner = owner_dependency(engine, current_user)
 
     @router.get("/discovery")
     def feed(actor: Annotated[UUID, Depends(owner)], after: UUID | None = None):
@@ -88,9 +88,10 @@ def build_dating_router(engine, settings, current_user):
                 .order_by(Swipe.created_at.desc(), Swipe.target_id.desc())
                 .limit(1)
             ).scalar_one_or_none()
+            cards = people(conn, ids[:20])
             return {
                 "can_undo": last_kind == "pass",
-                "profiles": [person(conn, uid) for uid in ids[:20]],
+                "profiles": [cards[uid] for uid in ids[:20]],
                 "next_cursor": str(ids[19]) if len(ids) > 20 else None,
             }
 
@@ -225,8 +226,9 @@ def build_dating_router(engine, settings, current_user):
             if after:
                 query = query.where(target_col > after)
             rows = conn.execute(query.order_by(target_col).limit(21)).all()
+            cards = people(conn, [row[0] for row in rows[:20]])
             return {
-                "items": [{"person": person(conn, row[0]), "kind": row[1]} for row in rows[:20]],
+                "items": [{"person": cards[row[0]], "kind": row[1]} for row in rows[:20]],
                 "next_cursor": str(rows[19][0]) if len(rows) > 20 else None,
             }
 
@@ -284,7 +286,15 @@ def build_dating_router(engine, settings, current_user):
     def chats(actor: Annotated[UUID, Depends(owner)], after: UUID | None = None):
         with engine.connect() as conn:
             require_ready(conn, actor)
-            query = select(Conversation.__table__).where(
+            last_message = (
+                select(ChatMessage.text)
+                .where(ChatMessage.conversation_id == Conversation.id)
+                .order_by(ChatMessage.id.desc())
+                .limit(1)
+                .correlate(Conversation)
+                .scalar_subquery()
+            )
+            query = select(Conversation.__table__, last_message.label("last_message")).where(
                 or_(Conversation.low_id == actor, Conversation.high_id == actor)
             )
             if after:
@@ -297,22 +307,20 @@ def build_dating_router(engine, settings, current_user):
                 eligible(), ~blocked(actor, other_id)
             )
             rows = conn.execute(query.order_by(Conversation.id).limit(21)).mappings().all()
+            cards = people(
+                conn,
+                [row["high_id"] if row["low_id"] == actor else row["low_id"] for row in rows[:20]],
+            )
             result = []
             for row in rows[:20]:
                 other = row["high_id"] if row["low_id"] == actor else row["low_id"]
-                last = conn.execute(
-                    select(ChatMessage.text)
-                    .where(ChatMessage.conversation_id == row["id"])
-                    .order_by(ChatMessage.id.desc())
-                    .limit(1)
-                ).scalar_one_or_none()
                 result.append(
                     {
                         "id": str(row["id"]),
-                        "person": person(conn, other),
+                        "person": cards[other],
                         "accepted": row["accepted"],
                         "incoming": row["requester_id"] != actor,
-                        "last_message": last,
+                        "last_message": row["last_message"],
                     }
                 )
             return {"items": result, "next_cursor": str(rows[19]["id"]) if len(rows) > 20 else None}

@@ -104,3 +104,43 @@ club_grants содержит оплаченные периоды/расходу�
 возвраты. Изменения сериализуются существующей блокировкой User, расходы входят
 в транзакцию действия. Доступ не зависит от клиентского состояния. Подробнее и
 границы отключённых продаж — [club.md](club.md).
+
+## Reuse and request lifecycle — 2026-10-08
+
+`web/src/main.tsx` only boots the app. `App.tsx` renders registration/profile UI;
+`profile/useRegistration` coordinates the steps using `useProfileEditor`,
+`useProfilePhotos`, and `useTelegramSession`. `shared` owns image validation,
+search normalization, async action guards, object URL lifecycle, and polling.
+
+Dating uses typed `DatingGateway` contracts. `apiDatingGateway` calls the server;
+`createDemoGateway` owns isolated in-memory preview state. Domain types no longer
+come from the demo module. `useDiscovery`, `useChatMessages`,
+`useClubEntitlements`, `useSwipeGesture`, and `usePhotoCarousel` separate state
+from rendering. Portrait and Dialog remain shared UI components.
+
+Requests have bounded timeouts and support cancellation, including private image
+reads. Chat polling runs five seconds after the previous poll completes, pauses
+in hidden tabs, backs off on errors, and aborts on conversation changes. Message
+and rewind retry IDs survive failed requests. An unknown Club status is distinct
+from a confirmed unpaid subscription; the server still decides access.
+
+Profile photo metadata loads before discovery, while image downloads wait until
+the photo editor/profile is visible and run at most two at a time. The new additive
+`PUT /profile/photos` endpoint atomically removes/reorders photos and rejects a
+stale `expected_ids` set. A lost response triggers metadata reconciliation. Legacy
+photo endpoints remain compatible. File deletion follows DB commit; the local
+cleanup loop reclaims unreferenced photo files older than 48 hours after crashes.
+This is a local adapter recovery mechanism, not a production outbox.
+
+Backend authentication dependencies live in `auth/dependencies.py`; profile routes
+live in `profiles/routes.py`. Verification validity constants have one source.
+`dating.service.people` loads authorized cards in three queries per non-empty
+page, projecting only active public Club styles. Chat lists retrieve last-message
+text in their page query. Eligibility, blocking, locks and credit consumption
+remain server-side. No schema migration is required for these changes.
+
+Hashed public assets use immutable caching; private API responses and photos
+retain `no-store`. Frontend tests run locally; the prepared CI/snapshot workflow patch requires
+GitHub workflow write permission before publishing. Git snapshots still exclude
+user data, secrets and database backups. Production storage/reviewer workflows,
+checkout, push delivery and load testing remain separate release work.

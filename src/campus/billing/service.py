@@ -29,7 +29,11 @@ def status(conn, user_id):
         (r["expires_at"] for r in rows if r["product"] == "club" and r["expires_at"]), default=None
     )
     style = (
-        conn.execute(select(ClubStyle.plate, ClubStyle.palette).where(ClubStyle.user_id == user_id))
+        conn.execute(
+            select(ClubStyle.plate, ClubStyle.palette, ClubStyle.pattern, ClubStyle.emoji).where(
+                ClubStyle.user_id == user_id
+            )
+        )
         .mappings()
         .first()
     )

@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { request } from "../api";
 import { emptyClub, type ClubState } from "./clubModel";
-export function useClubEntitlements(preview: boolean, active: string) {
+export function useClubEntitlements(
+  preview: boolean,
+  active: string,
+  enabled = true,
+) {
   const [club, setClub] = useState<ClubState>(emptyClub);
   const [clubError, setClubError] = useState("");
   const [clubReady, setReady] = useState(preview);
   const generation = useRef(0);
   const refreshClub = useCallback(
     async (signal?: AbortSignal) => {
-      if (preview) return;
+      if (preview || !enabled) return;
       const id = ++generation.current;
       try {
         const result = await request<ClubState>(
@@ -30,16 +34,21 @@ export function useClubEntitlements(preview: boolean, active: string) {
         );
       }
     },
-    [preview],
+    [preview, enabled],
   );
   useEffect(() => {
+    if (!enabled) {
+      setClub(emptyClub);
+      setReady(preview);
+      setClubError("");
+    }
     const controller = new AbortController();
     void refreshClub(controller.signal);
     return () => {
       controller.abort();
       generation.current++;
     };
-  }, [active, refreshClub]);
+  }, [active, refreshClub, enabled, preview]);
   async function spent(kind: keyof ClubState["credits"]) {
     if (preview)
       setClub((c) => ({

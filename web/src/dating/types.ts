@@ -11,7 +11,7 @@ export type Person = {
   details: Details;
   photos: string[];
   demoColor?: string;
-  club?: { plate: string; palette: string } | null;
+  club?: import("./clubModel").ClubStyle | null;
 };
 export type Chat = {
   id: string;

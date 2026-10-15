@@ -189,3 +189,40 @@ def test_last_credit_race_and_rejected_receipt(verification_client):
                 },
             )
     assert not client.get("/api/v1/club", headers=a).json()["active"]
+
+
+@pytest.mark.integration
+def test_background_without_plate_shared_publicly_and_hidden_after_expiry(verification_client):
+    from campus.dating.service import people
+
+    client, engine, settings = verification_client
+    a, aid, _ = student(client, engine, settings, premium=True)
+    b, _, _ = student(client, engine, settings, premium=False)
+    payload = {"palette": "emerald", "pattern": "emoji", "emoji": "👩🏽‍🎓"}
+    assert client.put("/api/v1/club/style", headers=b, json=payload).status_code == 402
+    response = client.put("/api/v1/club/style", headers=a, json=payload)
+    assert response.status_code == 200
+    appearance = {"plate": None, **payload}
+    assert response.json()["style"] == appearance
+    assert client.get("/api/v1/club", headers=a).json()["style"] == appearance
+    with engine.connect() as conn:
+        assert people(conn, [uuid.UUID(aid)])[uuid.UUID(aid)]["club"] == appearance
+    for invalid in ({"palette": "url(evil)"}, {"pattern": "unknown"}, {"emoji": "<script>"}):
+        assert (
+            client.put("/api/v1/club/style", headers=a, json={**payload, **invalid}).status_code
+            == 422
+        )
+    for emoji in ("🇷🇺", "1️⃣", "🦋", "🫶🏽", "⬛", "‼️"):
+        assert (
+            client.put(
+                "/api/v1/club/style", headers=a, json={**payload, "emoji": emoji}
+            ).status_code
+            == 200
+        )
+    with engine.begin() as conn:
+        conn.execute(
+            update(ClubGrant).where(ClubGrant.user_id == uuid.UUID(aid)).values(revoked=True)
+        )
+    with engine.connect() as conn:
+        assert people(conn, [uuid.UUID(aid)])[uuid.UUID(aid)]["club"] is None
+    assert client.put("/api/v1/club/style", headers=a, json=payload).status_code == 402

@@ -1,3 +1,6 @@
+import { useClubEntitlements } from "./dating/useClubEntitlements";
+import { ClubPanel } from "./dating/Club";
+import { ProfileSurface } from "./dating/ProfileSurface";
 import React from "react";
 import { useRegistration } from "./profile/useRegistration";
 import {
@@ -60,6 +63,8 @@ export function App({ preview }: { preview: boolean }) {
     logout,
     discover,
   } = useRegistration(preview);
+  const clubAccess = useClubEntitlements(preview, screen, appStarted);
+  const [styleOpen, setStyleOpen] = React.useState(false);
   const titles = [
     "Давай знакомиться",
     "Твой университет",
@@ -365,7 +370,10 @@ export function App({ preview }: { preview: boolean }) {
         <main className="profile-screen">
           <div className="eyebrow">МОЯ АНКЕТА</div>
           <h1>Привет, {saved?.display_name}</h1>
-          <div className="profile-card">
+          <ProfileSurface
+            className="profile-card"
+            appearance={clubAccess.club.active ? clubAccess.club.style : null}
+          >
             {photos.length ? (
               <div className="profile-photos">
                 {photos.map((p, i) => (
@@ -397,7 +405,18 @@ export function App({ preview }: { preview: boolean }) {
               {saved?.bio || "Твоя история начинается здесь."}
             </p>
             {saved && <DetailsSummary value={saved.details} />}
-          </div>
+          </ProfileSurface>
+          <button className="secondary" onClick={() => setStyleOpen(true)}>
+            Оформление MSMA Club
+          </button>
+          {styleOpen && (
+            <ClubPanel
+              value={clubAccess.club}
+              preview={preview}
+              onChange={clubAccess.setClub}
+              onClose={() => setStyleOpen(false)}
+            />
+          )}
           <button className="primary" onClick={discover} disabled={busy}>
             К знакомствам
             <ArrowRight size={20} />
@@ -446,6 +465,7 @@ export function App({ preview }: { preview: boolean }) {
       ) : null}
       {appStarted && (
         <DatingHub
+          clubAccess={clubAccess}
           onBusy={setHubBusy}
           preview={preview}
           active={screen === "welcome" || screen === "form" ? "hidden" : screen}

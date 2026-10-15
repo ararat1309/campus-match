@@ -3,7 +3,12 @@ import type { Person } from "./types";
 export const demoPeople: Person[] = [
   {
     id: "demo-anna",
-    club: { plate: "А777АА777", palette: "champagne" },
+    club: {
+      plate: "А777АА777",
+      palette: "blush",
+      pattern: "emoji",
+      emoji: "🍒",
+    },
     display_name: "Анна",
     age: 21,
     university_name: "НИУ ВШЭ",
@@ -24,7 +29,7 @@ export const demoPeople: Person[] = [
   },
   {
     id: "demo-mark",
-    club: { plate: "М001ММ177", palette: "graphite" },
+    club: { plate: "М001ММ177", palette: "emerald", pattern: "deco" },
     display_name: "Марк",
     age: 23,
     university_name: "МГИМО · Одинцово",

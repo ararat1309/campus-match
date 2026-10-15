@@ -1,0 +1,100 @@
+{
+  "palettes": [
+    {
+      "id": "champagne",
+      "name": "Шампань",
+      "background": "#efe1c4",
+      "text": "#302719",
+      "accent": "#9b7130"
+    },
+    {
+      "id": "graphite",
+      "name": "Графит",
+      "background": "#25272c",
+      "text": "#f8f1e6",
+      "accent": "#afa391"
+    },
+    {
+      "id": "burgundy",
+      "name": "Бургунди",
+      "background": "#541f32",
+      "text": "#fff0e5",
+      "accent": "#dba773"
+    },
+    {
+      "id": "blush",
+      "name": "Нежно-розовый",
+      "background": "#f3dbe0",
+      "text": "#542c3c",
+      "accent": "#b47488"
+    },
+    {
+      "id": "emerald",
+      "name": "Изумруд",
+      "background": "#163e36",
+      "text": "#f5f0dd",
+      "accent": "#b8a36c"
+    },
+    {
+      "id": "sapphire",
+      "name": "Сапфир",
+      "background": "#24385c",
+      "text": "#f4eddf",
+      "accent": "#bba778"
+    },
+    {
+      "id": "plum",
+      "name": "Слива",
+      "background": "#472c4c",
+      "text": "#fae9ef",
+      "accent": "#ce9db6"
+    },
+    {
+      "id": "ivory",
+      "name": "Слоновая кость",
+      "background": "#f3eddf",
+      "text": "#453d32",
+      "accent": "#a68d60"
+    },
+    {
+      "id": "mocha",
+      "name": "Мокко",
+      "background": "#624638",
+      "text": "#fff1df",
+      "accent": "#c7a87f"
+    },
+    {
+      "id": "terracotta",
+      "name": "Терракота",
+      "background": "#a75443",
+      "text": "#fff3e4",
+      "accent": "#e5b67e"
+    }
+  ],
+  "patterns": [
+    {
+      "id": "solid",
+      "name": "Чистый цвет"
+    },
+    {
+      "id": "deco",
+      "name": "Ар-деко"
+    },
+    {
+      "id": "diamonds",
+      "name": "Ромбы"
+    },
+    {
+      "id": "quilt",
+      "name": "Стёжка"
+    },
+    {
+      "id": "rays",
+      "name": "Солнечные лучи"
+    },
+    {
+      "id": "emoji",
+      "name": "Эмодзи"
+    }
+  ]
+}

@@ -1,22 +1,57 @@
+import json
 import re
 import secrets
-from typing import Annotated, Literal
+from pathlib import Path
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 
 from campus.auth.dependencies import owner_dependency
 from campus.billing.service import status
 from campus.models import ClubStyle, User
 
+STYLE_CATALOG = json.loads((Path(__file__).parents[1] / "data/club-styles.json").read_text())
+
 
 class StyleInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    plate: str = Field(min_length=1, max_length=20)
-    palette: Literal["champagne", "graphite", "burgundy"]
+    plate: str | None = Field(default=None, min_length=1, max_length=20)
+    palette: str
+    pattern: str = "solid"
+    emoji: str | None = Field(default=None, max_length=64)
+
+    @field_validator("palette", "pattern")
+    @classmethod
+    def known_style(cls, value, info):
+        key = "palettes" if info.field_name == "palette" else "patterns"
+        if value not in {item["id"] for item in STYLE_CATALOG[key]}:
+            raise ValueError("Unknown profile style")
+        return value
+
+    @field_validator("emoji")
+    @classmethod
+    def emoji_only(cls, value):
+        if value is None:
+            return value
+        # Emoji bases, modifiers, ZWJ/variation selectors, flags and keycaps.
+        if not value or not any(ord(c) >= 0x2000 or c in "©®" for c in value):
+            raise ValueError("Choose an emoji")
+        if any(
+            not (
+                0x2190 <= ord(c) <= 0x2BFF
+                or 0x1F000 <= ord(c) <= 0x1FAFF
+                or 0xE0020 <= ord(c) <= 0xE007F
+                or c in "‼⁉©®™〰〽㊗㊙️︎‍⃣0123456789#*"
+            )
+            for c in value
+        ):
+            raise ValueError("Use emoji only")
+        return value
 
 
 def build_billing_router(engine, settings, current_user):
@@ -31,10 +66,10 @@ def build_billing_router(engine, settings, current_user):
 
     @router.put("/club/style")
     def style(value: StyleInput, actor: Annotated[UUID, Depends(owner)]):
-        plate = re.sub(r"\s", "", value.plate.upper()).translate(
+        plate = re.sub(r"\s", "", (value.plate or "").upper()).translate(
             str.maketrans("ABEKMHOPCTYX", "АВЕКМНОРСТУХ")
         )
-        if not re.fullmatch(
+        if plate and not re.fullmatch(
             r"[АВЕКМНОРСТУХ][0-9]{3}[АВЕКМНОРСТУХ]{2}(77|97|99|177|197|199|777|797|799)", plate
         ):
             raise HTTPException(422, "Use a Moscow club plate, for example А777АА777")
@@ -42,28 +77,27 @@ def build_billing_router(engine, settings, current_user):
             conn.execute(select(User.id).where(User.id == actor).with_for_update()).one()
             if not status(conn, actor)["active"]:
                 raise HTTPException(402, "Club subscription required")
-            old = conn.execute(
-                select(ClubStyle.plate).where(ClubStyle.user_id == actor)
-            ).scalar_one_or_none()
-            if old and old != plate:
+            old = (
+                conn.execute(select(ClubStyle).where(ClubStyle.user_id == actor)).mappings().first()
+            )
+            if old and old["plate"] and plate and old["plate"] != plate:
                 raise HTTPException(409, "Your plate is permanently reserved")
-            if not old:
-                claimed = conn.execute(
-                    insert(ClubStyle)
-                    .values(user_id=actor, plate=plate, palette=value.palette)
-                    .on_conflict_do_nothing()
-                    .returning(ClubStyle.user_id)
-                ).scalar_one_or_none()
-                if not claimed:
-                    raise HTTPException(409, "Plate already taken")
-            else:
-                from sqlalchemy import update
-
-                conn.execute(
-                    update(ClubStyle)
-                    .where(ClubStyle.user_id == actor)
-                    .values(palette=value.palette)
-                )
+            values = dict(
+                plate=(old["plate"] if old else None) or plate or None,
+                palette=value.palette,
+                pattern=value.pattern,
+                emoji=(value.emoji or "✨") if value.pattern == "emoji" else None,
+            )
+            try:
+                with conn.begin_nested():
+                    if old:
+                        conn.execute(
+                            update(ClubStyle).where(ClubStyle.user_id == actor).values(**values)
+                        )
+                    else:
+                        conn.execute(insert(ClubStyle).values(user_id=actor, **values))
+            except IntegrityError as exc:
+                raise HTTPException(409, "Plate already taken") from exc
             return status(conn, actor)
 
     @router.post("/bot/payments")

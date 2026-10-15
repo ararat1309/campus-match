@@ -123,12 +123,21 @@ def people(conn, user_ids):
         )
     )
     for row in conn.execute(
-        select(ClubStyle.user_id, ClubStyle.plate, ClubStyle.palette).where(
-            ClubStyle.user_id.in_(ids), active
-        )
+        select(
+            ClubStyle.user_id,
+            ClubStyle.plate,
+            ClubStyle.palette,
+            ClubStyle.pattern,
+            ClubStyle.emoji,
+        ).where(ClubStyle.user_id.in_(ids), active)
     ):
         if row.user_id in result:
-            result[row.user_id]["club"] = {"plate": row.plate, "palette": row.palette}
+            result[row.user_id]["club"] = {
+                "plate": row.plate,
+                "palette": row.palette,
+                "pattern": row.pattern,
+                "emoji": row.emoji,
+            }
     return result
 
 

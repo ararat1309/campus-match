@@ -1,8 +1,14 @@
+export type ClubStyle = {
+  plate: string | null;
+  palette: string;
+  pattern?: string;
+  emoji?: string | null;
+};
 export type ClubState = {
   active: boolean;
   expires_at: string | null;
   credits: { superlike: number; rewind: number; instant: number };
-  style: { plate: string; palette: string } | null;
+  style: ClubStyle | null;
 };
 export const emptyClub: ClubState = {
   active: false,

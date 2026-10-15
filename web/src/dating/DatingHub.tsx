@@ -1,3 +1,4 @@
+import { ProfileSurface } from "./ProfileSurface";
 import { useSwipeGesture } from "./useSwipeGesture";
 import { usePhotoCarousel } from "./usePhotoCarousel";
 import { levels, type Level } from "../profile/model";
@@ -67,20 +68,31 @@ export function BottomNav({
     </nav>
   );
 }
-export function DatingHub({
-  active,
-  preview,
-  onBusy,
-}: {
+export function DatingHub(props: HubProps) {
+  const local = useClubEntitlements(
+    props.preview,
+    props.active,
+    !props.clubAccess,
+  );
+  return <DatingHubView {...props} clubAccess={props.clubAccess || local} />;
+}
+type HubProps = {
   onBusy: (value: boolean) => void;
   active: Section | "hidden";
   preview: boolean;
-}) {
+  clubAccess?: ReturnType<typeof useClubEntitlements>;
+};
+function DatingHubView({
+  active,
+  preview,
+  onBusy,
+  clubAccess,
+}: HubProps & { clubAccess: ReturnType<typeof useClubEntitlements> }) {
   const [gateway, setGateway] = useState(() =>
     preview ? createDemoGateway() : apiDatingGateway,
   );
   const { club, setClub, clubReady, clubError, refreshClub, spent } =
-    useClubEntitlements(preview, active);
+    clubAccess;
   const [clubOpen, setClubOpen] = useState(false);
   const undoRequest = useRef<string | null>(null);
   function permit(kind: "superlike" | "rewind" | "instant") {
@@ -335,74 +347,86 @@ export function DatingHub({
           )}
           {person ? (
             <>
-              <article
-                className="swipe-card"
-                style={{
-                  transform: `translateX(${drag}px) rotate(${drag / 25}deg)`,
-                }}
-                {...handlers}
+              <ProfileSurface
+                appearance={person.club}
+                className="discovery-surface"
               >
-                <Portrait person={person} index={photoIndex} />
-                {photoCount > 1 && (
-                  <div
-                    className="photo-progress"
-                    aria-label={`Фото ${photoIndex + 1} из ${photoCount}`}
-                  >
-                    {Array.from({ length: photoCount }, (_, i) => (
-                      <button
-                        key={i}
-                        aria-label={`Открыть фото ${i + 1}`}
-                        aria-current={i === photoIndex ? "true" : undefined}
-                        onClick={() => setPhotoIndex(i)}
-                      />
-                    ))}
-                  </div>
-                )}
-                {person.club && photoIndex === 0 && (
-                  <div className={`club-plate ${person.club.palette}`}>
-                    <b>{person.club.plate}</b>
-                    <small>MSMA CLUB</small>
-                  </div>
-                )}
+                <article
+                  className="swipe-card"
+                  style={{
+                    transform: `translateX(${drag}px) rotate(${drag / 25}deg)`,
+                  }}
+                  {...handlers}
+                >
+                  <Portrait person={person} index={photoIndex} />
+                  {photoCount > 1 && (
+                    <div
+                      className="photo-progress"
+                      aria-label={`Фото ${photoIndex + 1} из ${photoCount}`}
+                    >
+                      {Array.from({ length: photoCount }, (_, i) => (
+                        <button
+                          key={i}
+                          aria-label={`Открыть фото ${i + 1}`}
+                          aria-current={i === photoIndex ? "true" : undefined}
+                          onClick={() => setPhotoIndex(i)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  {person.club?.plate && photoIndex === 0 && (
+                    <div className={`club-plate ${person.club.palette}`}>
+                      <b>{person.club.plate}</b>
+                      <small>MSMA CLUB</small>
+                    </div>
+                  )}
 
-                {photoCount > 1 && (
-                  <div className="photo-navigation">
-                    <button
-                      aria-label="Предыдущее фото"
-                      onClick={() =>
-                        setPhotoIndex((i) => (i - 1 + photoCount) % photoCount)
-                      }
-                    >
-                      <ChevronLeft />
-                    </button>
+                  {photoCount > 1 && (
+                    <div className="photo-navigation">
+                      <button
+                        aria-label="Предыдущее фото"
+                        onClick={() =>
+                          setPhotoIndex(
+                            (i) => (i - 1 + photoCount) % photoCount,
+                          )
+                        }
+                      >
+                        <ChevronLeft />
+                      </button>
+                      <span>
+                        {photoIndex + 1} / {photoCount}
+                      </span>
+                      <button
+                        aria-label="Следующее фото"
+                        onClick={() =>
+                          setPhotoIndex((i) => (i + 1) % photoCount)
+                        }
+                      >
+                        <ChevronRight />
+                      </button>
+                    </div>
+                  )}
+                  {Math.abs(drag) > 25 && (
+                    <div className={`swipe-stamp ${drag > 0 ? "yes" : "no"}`}>
+                      {drag > 0 ? "НРАВИТСЯ" : "ПРОПУСТИТЬ"}
+                    </div>
+                  )}
+                  <div className="swipe-caption">
+                    <h2>
+                      {person.display_name}, {person.age}
+                      <ShieldCheck size={20} />
+                    </h2>
+                    <p>{person.university_name}</p>
                     <span>
-                      {photoIndex + 1} / {photoCount}
+                      {levels[person.study_level as Level]?.label} ·{" "}
+                      {person.course} курс
                     </span>
-                    <button
-                      aria-label="Следующее фото"
-                      onClick={() => setPhotoIndex((i) => (i + 1) % photoCount)}
-                    >
-                      <ChevronRight />
-                    </button>
                   </div>
+                </article>
+                {person.club && (
+                  <p className="surface-signature">MSMA Club · Свой почерк</p>
                 )}
-                {Math.abs(drag) > 25 && (
-                  <div className={`swipe-stamp ${drag > 0 ? "yes" : "no"}`}>
-                    {drag > 0 ? "НРАВИТСЯ" : "ПРОПУСТИТЬ"}
-                  </div>
-                )}
-                <div className="swipe-caption">
-                  <h2>
-                    {person.display_name}, {person.age}
-                    <ShieldCheck size={20} />
-                  </h2>
-                  <p>{person.university_name}</p>
-                  <span>
-                    {levels[person.study_level as Level]?.label} ·{" "}
-                    {person.course} курс
-                  </span>
-                </div>
-              </article>
+              </ProfileSurface>
               <div className="swipe-actions" aria-label="Действия с анкетой">
                 <button
                   className="pass-action"
@@ -452,7 +476,7 @@ export function DatingHub({
                 <br />
                 Фото — по стрелкам на карточке
               </p>
-              <section className="person-about">
+              <ProfileSurface appearance={person.club} className="person-about">
                 <p>{person.bio}</p>
                 <DetailsSummary
                   value={{ ...emptyDetails, ...person.details }}
@@ -464,7 +488,7 @@ export function DatingHub({
                 >
                   Скрыть и заблокировать
                 </button>
-              </section>
+              </ProfileSurface>
             </>
           ) : (
             <section className="empty-section">

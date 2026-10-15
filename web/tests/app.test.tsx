@@ -72,6 +72,25 @@ it("completes preview registration, navigates photos, matches and sends a messag
   await click("Продолжить");
   await click("Готово");
   expect(await screen.findByText("Анна, 21")).toBeTruthy();
+  await click("Профиль");
+  await click("Оформление MSMA Club");
+  await click("Демо: примерить Club бесплатно");
+  await click("Бургунди");
+  await click("Стёжка");
+  await click("Сохранить оформление");
+  await click("Закрыть");
+  expect(
+    document.querySelector(".profile-card")?.getAttribute("data-palette"),
+  ).toBe("burgundy");
+  await click("Знакомства");
+  expect(
+    document.querySelector(".discovery-surface")?.getAttribute("data-palette"),
+  ).toBe("blush");
+  await click("Профиль");
+  expect(
+    document.querySelector(".profile-card")?.getAttribute("data-pattern"),
+  ).toBe("quilt");
+  await click("Знакомства");
   await click("Следующее фото");
   expect(screen.getByLabelText("Фото 2 из 3")).toBeTruthy();
   expect(screen.getByText("Анна, 21")).toBeTruthy();

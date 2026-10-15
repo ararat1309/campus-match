@@ -8,18 +8,9 @@ import {
 } from "lucide-react";
 import { Dialog } from "./Dialog";
 import { request } from "../api";
-export type ClubState = {
-  active: boolean;
-  expires_at: string | null;
-  credits: { superlike: number; rewind: number; instant: number };
-  style: { plate: string; palette: string } | null;
-};
-export const emptyClub: ClubState = {
-  active: false,
-  expires_at: null,
-  credits: { superlike: 0, rewind: 0, instant: 0 },
-  style: null,
-};
+import { emptyClub, type ClubState } from "./clubModel";
+export { emptyClub, type ClubState } from "./clubModel";
+import { useAsyncAction } from "../shared/useAsyncAction";
 export function ClubPanel({
   value,
   preview,
@@ -33,12 +24,9 @@ export function ClubPanel({
 }) {
   const [plate, setPlate] = useState(value.style?.plate || "");
   const [palette, setPalette] = useState(value.style?.palette || "champagne");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { error, busy, run } = useAsyncAction();
   async function save() {
-    setBusy(true);
-    setError("");
-    try {
+    await run(async () => {
       const normalized = plate
         .toUpperCase()
         .replace(/\s/g, "")
@@ -59,13 +47,12 @@ export function ClubPanel({
       onChange(
         preview
           ? { ...value, style: { plate: normalized, palette } }
-          : await request("/club/style", "PUT", { plate: normalized, palette }),
+          : await request<ClubState>("/club/style", "PUT", {
+              plate: normalized,
+              palette,
+            }),
       );
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
   return (
     <Dialog

@@ -1,3 +1,4 @@
+import { validateImage } from "./shared/images";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Star, X } from "lucide-react";
 export type Photo = { id: string; url: string };
@@ -53,19 +54,7 @@ export function PhotoPicker({
     const added: Photo[] = [];
     try {
       for (const file of Array.from(files)) {
-        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
-          throw new Error("Выбери фото в JPEG, PNG или WebP.");
-        if (file.size > 5 * 1024 * 1024)
-          throw new Error("Каждое фото должно быть не больше 5 МБ.");
-        const bitmap = await createImageBitmap(file).catch(() => {
-          throw new Error("Не удалось открыть фото. Попробуй другой файл.");
-        });
-        const tooLarge = bitmap.width * bitmap.height > 24000000;
-        bitmap.close();
-        if (tooLarge)
-          throw new Error(
-            "Фото слишком большое. Выбери изображение до 24 мегапикселей.",
-          );
+        await validateImage(file);
         added.push(await uploadPhoto(file));
       }
       if (!mounted.current) {
@@ -94,7 +83,11 @@ export function PhotoPicker({
       <div className="photo-grid">
         {photos.map((photo, i) => (
           <div className="photo-slot" key={photo.id}>
-            <img src={photo.url} alt={`Фото ${i + 1}`} />
+            {photo.url ? (
+              <img src={photo.url} alt={`Фото ${i + 1}`} />
+            ) : (
+              <span role="status">Фото {i + 1}</span>
+            )}
             <button
               type="button"
               className="photo-remove"

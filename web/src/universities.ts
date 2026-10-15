@@ -1,3 +1,4 @@
+import { matchesSearch } from "./shared/search";
 // Curated Moscow catalogue, checked 2026-10-04. Sources: docs/universities.md.
 // Search aliases are editorial conveniences, not proof of enrollment.
 const rows = [
@@ -159,17 +160,8 @@ export const universities = rows.map(
     city,
   }),
 );
-export const normalize = (value: string) =>
-  value
-    .toLocaleLowerCase("ru")
-    .replaceAll("ё", "е")
-    .replace(/[^a-zа-я0-9]+/g, " ")
-    .trim();
 export function searchUniversities(query: string) {
-  const words = normalize(query).split(/\s+/).filter(Boolean);
   return universities.filter((u) =>
-    words.every((word) =>
-      normalize(`${u.short} ${u.name} ${u.aliases}`).includes(word),
-    ),
+    matchesSearch(`${u.short} ${u.name} ${u.aliases}`, query),
   );
 }

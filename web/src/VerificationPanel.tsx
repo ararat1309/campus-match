@@ -1,3 +1,5 @@
+import { validateImage } from "./shared/images";
+import { useObjectUrl } from "./shared/useObjectUrl";
 import { useEffect, useRef, useState } from "react";
 import { Check, Clock3, FileCheck2, Upload, X } from "lucide-react";
 export type Verification = {
@@ -44,7 +46,7 @@ export function VerificationPanel({
 }) {
   const [kind, setKind] = useState("student_card");
   const [file, setFile] = useState<File | null>(null);
-  const [url, setUrl] = useState("");
+  const url = useObjectUrl(file);
   const selection = useRef(0);
   useEffect(
     () => () => {
@@ -52,39 +54,21 @@ export function VerificationPanel({
     },
     [],
   );
-  useEffect(
-    () => () => {
-      if (url) URL.revokeObjectURL(url);
-    },
-    [url],
-  );
   useEffect(() => {
     if (value.status === "pending" || value.status === "approved") {
       setFile(null);
-      setUrl("");
     }
   }, [value.status]);
   async function choose(next: File | undefined) {
     const id = ++selection.current;
     setFile(null);
-    setUrl("");
+
     onError("");
     if (!next) return;
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(next.type) ||
-      next.size > 5 * 1024 * 1024
-    ) {
-      onError("Выбери JPEG, PNG или WebP до 5 МБ.");
-      return;
-    }
     try {
-      const bitmap = await createImageBitmap(next);
-      const valid = bitmap.width * bitmap.height <= 24000000;
-      bitmap.close();
-      if (!valid) throw new Error();
+      await validateImage(next);
       if (id !== selection.current) return;
       setFile(next);
-      setUrl(URL.createObjectURL(next));
     } catch {
       if (id === selection.current)
         onError(
@@ -199,7 +183,6 @@ export function VerificationPanel({
             onClick={() => {
               selection.current++;
               setFile(null);
-              setUrl("");
             }}
           >
             <X size={18} />

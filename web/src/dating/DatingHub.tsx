@@ -1,3 +1,6 @@
+import { useSwipeGesture } from "./useSwipeGesture";
+import { usePhotoCarousel } from "./usePhotoCarousel";
+import { levels, type Level } from "../profile/model";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -14,10 +17,17 @@ import {
   X,
 } from "lucide-react";
 import { DetailsSummary, emptyDetails } from "../ProfileDetails";
-import { request, personPhoto } from "../api";
-import { demoPeople, type Person, type Chat, type Message } from "./demo";
+
+import type { Person, Chat } from "./types";
+import { useAsyncAction } from "../shared/useAsyncAction";
+import { useClubEntitlements } from "./useClubEntitlements";
+import { apiDatingGateway } from "./gateway";
+import { createDemoGateway } from "./demoGateway";
+import { useDiscovery } from "./useDiscovery";
+import { useChatMessages } from "./useChatMessages";
 import "./dating.css";
-import { ClubPanel, LikesLocked, emptyClub, type ClubState } from "./Club";
+import { Portrait } from "./Portrait";
+import { ClubPanel, LikesLocked } from "./Club";
 import { Dialog } from "./Dialog";
 export type Section = "chats" | "likes" | "discovery" | "parties" | "profile";
 const tabs = [
@@ -57,66 +67,6 @@ export function BottomNav({
     </nav>
   );
 }
-function Portrait({
-  person,
-  index = 0,
-  small = false,
-}: {
-  person: Person;
-  index?: number;
-  small?: boolean;
-}) {
-  const [url, setUrl] = useState("");
-  useEffect(() => {
-    let alive = true;
-    let loaded = "";
-    setUrl("");
-    const pid = person.photos[index];
-    if (pid)
-      void personPhoto(person.id, pid)
-        .then((value) => {
-          loaded = value;
-          if (alive) setUrl(value);
-          else URL.revokeObjectURL(value);
-        })
-        .catch(() => {});
-    return () => {
-      alive = false;
-      if (loaded) URL.revokeObjectURL(loaded);
-    };
-  }, [person.id, person.photos[index]]);
-  return url ? (
-    <img
-      className={small ? "person-avatar" : "person-photo"}
-      src={url}
-      alt={`Фото ${person.display_name}`}
-    />
-  ) : (
-    <div
-      className={small ? "person-avatar demo-portrait" : "demo-portrait"}
-      style={{
-        background: person.demoColor || "var(--accent-soft)",
-        filter: person.demoColor ? `hue-rotate(${index * 35}deg)` : undefined,
-      }}
-      aria-label={
-        person.demoColor
-          ? "Иллюстрация демонстрационной анкеты"
-          : "Фото недоступно"
-      }
-    >
-      <div className="portrait-sun" />
-      <div className="portrait-head" />
-      <div className="portrait-body" />
-      {!small && (
-        <span>
-          {person.demoColor
-            ? "Демонстрационная анкета"
-            : "Не удалось загрузить фото"}
-        </span>
-      )}
-    </div>
-  );
-}
 export function DatingHub({
   active,
   preview,
@@ -126,31 +76,27 @@ export function DatingHub({
   active: Section | "hidden";
   preview: boolean;
 }) {
-  const [club, setClub] = useState<ClubState>(emptyClub);
+  const [gateway, setGateway] = useState(() =>
+    preview ? createDemoGateway() : apiDatingGateway,
+  );
+  const { club, setClub, clubReady, clubError, refreshClub, spent } =
+    useClubEntitlements(preview, active);
   const [clubOpen, setClubOpen] = useState(false);
   const undoRequest = useRef<string | null>(null);
-  async function refreshClub() {
-    if (!preview) setClub(await request("/club"));
-  }
-  useEffect(() => {
-    void refreshClub().catch(() => {});
-  }, [active]);
   function permit(kind: "superlike" | "rewind" | "instant") {
-    if (club.credits[kind] > 0) return true;
+    if (!clubReady || club.credits[kind] > 0) return true;
     setClubOpen(true);
     return false;
   }
-  async function spent(kind: "superlike" | "rewind" | "instant") {
-    if (preview)
-      setClub((c) => ({
-        ...c,
-        credits: { ...c.credits, [kind]: Math.max(0, c.credits[kind] - 1) },
-      }));
-    else await refreshClub().catch(() => {});
-  }
-  const [feed, setFeed] = useState<Person[]>([]);
-  const [feedReady, setFeedReady] = useState(false);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const {
+    feed,
+    setFeed,
+    feedReady,
+    cursor,
+    undoAvailable,
+    setUndoAvailable,
+    loadFeed,
+  } = useDiscovery(gateway);
   const [likes, setLikes] = useState<{ person: Person; kind: string }[]>([]);
   const [direction, setDirection] = useState<"incoming" | "outgoing">(
     "incoming",
@@ -159,8 +105,7 @@ export function DatingHub({
   const [chats, setChats] = useState<Chat[]>([]);
   const [chatsCursor, setChatsCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<Chat | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [older, setOlder] = useState(false);
+
   const [message, setMessage] = useState("");
   const messageDraft = useRef<{ text: string; id: string } | null>(null);
   const [instant, setInstant] = useState<Person | null>(null);
@@ -172,183 +117,56 @@ export function DatingHub({
   } | null>(null);
   const [match, setMatch] = useState<Chat | null>(null);
   const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const working = useRef(false);
+  const {
+    error,
+    setError,
+    busy,
+    working,
+    run: work,
+  } = useAsyncAction(() => setNotice(""));
+  const { messages, older, loadChat, refreshMessages, loadPrevious } =
+    useChatMessages(
+      gateway,
+      selected,
+      setSelected,
+      !preview && active === "chats",
+      () => working.current,
+      setError,
+    );
   useEffect(() => onBusy(busy), [busy, onBusy]);
-  const [photoIndex, setPhotoIndex] = useState(0);
-  const [drag, setDrag] = useState(0);
-  const gesture = useRef<{ x: number; y: number; id: number } | null>(null);
-  const [undoAvailable, setUndoAvailable] = useState(false);
-  const demoSwipes = useRef<{ person: Person; kind: string }[]>([]);
-  const demoChats = useRef<Chat[]>([]);
-  const demoMessages = useRef<Record<string, Message[]>>({});
-  const demoBlocked = useRef(new Set<string>());
   const person = feed[0];
-  async function work(action: () => Promise<void>) {
-    if (working.current) return;
-    working.current = true;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await action();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      working.current = false;
-      setBusy(false);
-    }
-  }
-  async function loadFeed(reset = false) {
-    if (preview) {
-      setFeed(
-        demoPeople.filter(
-          (p) =>
-            !demoSwipes.current.some((s) => s.person.id === p.id) &&
-            !demoChats.current.some((c) => c.person.id === p.id) &&
-            !demoBlocked.current.has(p.id),
-        ),
-      );
-      setCursor(null);
-    } else {
-      const result = await request(
-        `/discovery${!reset && cursor ? `?after=${cursor}` : ""}`,
-      );
-      setFeed(result.profiles);
-      setCursor(result.next_cursor);
-      setUndoAvailable(result.can_undo);
-    }
-    setFeedReady(true);
-  }
   async function loadLikes(more = false) {
-    if (preview && !club.active) {
-      setLikes([]);
-      return;
-    }
-    if (preview) {
-      setLikes(
-        direction === "incoming"
-          ? [{ person: demoPeople[0], kind: "like" }].filter(
-              (l) =>
-                !demoBlocked.current.has(l.person.id) &&
-                !demoChats.current.some(
-                  (c) => c.person.id === l.person.id && c.accepted,
-                ),
-            )
-          : demoSwipes.current.filter(
-              (s) => s.kind !== "pass" && !demoBlocked.current.has(s.person.id),
-            ),
-      );
-      return;
-    }
-    const result = await request(
-      `/likes?direction=${direction}${more && likesCursor ? `&after=${likesCursor}` : ""}`,
+    const result = await gateway.likes(
+      direction,
+      more ? likesCursor : null,
+      club.active,
     );
     if (result.locked) setClub((c) => ({ ...c, active: false }));
     setLikes((old) => (more ? [...old, ...result.items] : result.items));
     setLikesCursor(result.next_cursor);
   }
   async function loadChats(more = false) {
-    if (preview) {
-      setChats([...demoChats.current]);
-      return;
-    }
-    const result = await request(
-      `/chats${more && chatsCursor ? `?after=${chatsCursor}` : ""}`,
-    );
+    const result = await gateway.chats(more ? chatsCursor : null);
     setChats((old) => (more ? [...old, ...result.items] : result.items));
     setChatsCursor(result.next_cursor);
   }
   useEffect(() => {
     setError("");
     setNotice("");
-    setSelected(null);
     if (active === "discovery" && !feedReady) void work(() => loadFeed(true));
     if (active === "likes") void work(() => loadLikes());
     if (active === "chats") void work(() => loadChats());
   }, [active, direction, club.active]);
   useEffect(() => {
-    setPhotoIndex(0);
-    setDrag(0);
-  }, [person?.id]);
-  useEffect(() => {
-    if (!selected || preview || active !== "chats") return;
-    let alive = true;
-    const timer = window.setInterval(() => {
-      if (document.hidden || working.current) return;
-      void request(
-        `/chats/${selected.id}/messages?after=${messages.at(-1)?.id || 0}`,
-      )
-        .then((result) => {
-          if (!alive) return;
-          setMessages((old) => {
-            const ids = new Set(old.map((m) => m.id));
-            return [
-              ...old,
-              ...result.items.filter((m: Message) => !ids.has(m.id)),
-            ];
-          });
-          setSelected((c) =>
-            c
-              ? { ...c, accepted: result.accepted, incoming: result.incoming }
-              : c,
-          );
-        })
-        .catch((e) => {
-          if (alive) setError((e as Error).message);
-        });
-    }, 5000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [selected?.id, active, preview, messages.at(-1)?.id]);
-  function demoConversation(
-    target: Person,
-    accepted: boolean,
-    incoming = false,
-  ) {
-    let c = demoChats.current.find((c) => c.person.id === target.id);
-    if (!c) {
-      c = {
-        id: `chat-${target.id}`,
-        person: target,
-        accepted,
-        incoming,
-        last_message: null,
-      };
-      demoChats.current.unshift(c);
-    } else if (accepted) c.accepted = true;
-    setChats([...demoChats.current]);
-    return { ...c };
-  }
+    setSelected(null);
+  }, [active]);
   async function react(target: Person, kind: "pass" | "like" | "superlike") {
     if (kind === "superlike" && !permit("superlike")) return;
     await work(async () => {
-      let matched = false;
-      let cid: string | null = null;
-      if (preview) {
-        const existing = demoSwipes.current.find(
-          (s) => s.person.id === target.id,
-        );
-        if (existing?.kind === "pass" && kind !== "pass") {
-          demoSwipes.current = demoSwipes.current.filter(
-            (s) => s.person.id !== target.id,
-          );
-          demoSwipes.current.push({ person: target, kind });
-        } else if (existing && existing.kind !== kind)
-          throw new Error(
-            "Эта анкета уже оценена. Верни последний пропуск, чтобы изменить выбор.",
-          );
-        if (!existing) demoSwipes.current.push({ person: target, kind });
-        matched = target.id === "demo-anna" && kind !== "pass";
-        if (matched) cid = demoConversation(target, true).id;
-      } else {
-        const r = await request(`/people/${target.id}/swipe`, "POST", { kind });
-        matched = r.matched;
-        cid = r.conversation_id;
-      }
+      const { matched, conversation_id: cid } = await gateway.swipe(
+        target,
+        kind,
+      );
       if (kind === "superlike") await spent("superlike");
       undoRequest.current = null;
       setFeed((old) => old.filter((p) => p.id !== target.id));
@@ -375,19 +193,8 @@ export function DatingHub({
   async function undo() {
     if (!permit("rewind")) return;
     await work(async () => {
-      let restored: Person;
-      if (preview) {
-        const last = demoSwipes.current.at(-1);
-        if (!last || last.kind !== "pass")
-          throw new Error("Можно вернуть только последний пропуск.");
-        restored = last.person;
-        demoSwipes.current.pop();
-      } else {
-        undoRequest.current ||= crypto.randomUUID();
-        restored = await request("/swipes/undo", "POST", {
-          request_id: undoRequest.current,
-        });
-      }
+      undoRequest.current ||= crypto.randomUUID();
+      const restored = await gateway.undo(undoRequest.current);
       undoRequest.current = null;
       await spent("rewind");
       setFeed((old) => [restored, ...old.filter((p) => p.id !== restored.id)]);
@@ -399,16 +206,7 @@ export function DatingHub({
     setMessage("");
     messageDraft.current = null;
     await work(async () => {
-      if (preview) {
-        setMessages(demoMessages.current[chat.id] || []);
-        setOlder(false);
-        setSelected(chat);
-      } else {
-        const r = await request(`/chats/${chat.id}/messages`);
-        setMessages(r.items);
-        setOlder(r.has_more);
-        setSelected({ ...chat, accepted: r.accepted, incoming: r.incoming });
-      }
+      await loadChat(chat);
       setMatch(null);
     });
   }
@@ -427,33 +225,7 @@ export function DatingHub({
           id: crypto.randomUUID(),
           person: instant.id,
         };
-      let c: Chat;
-      if (preview) {
-        c = demoConversation(instant, false);
-        demoMessages.current[c.id] = [
-          {
-            id: Date.now(),
-            text,
-            mine: true,
-            created_at: new Date().toISOString(),
-          },
-        ];
-        demoChats.current = demoChats.current.map((v) =>
-          v.id === c.id ? { ...v, last_message: text } : v,
-        );
-      } else {
-        const r = await request(`/people/${instant.id}/chat`, "POST", {
-          text,
-          client_id: introDraft.current.id,
-        });
-        c = {
-          id: r.conversation_id,
-          person: instant,
-          accepted: false,
-          incoming: false,
-          last_message: text,
-        };
-      }
+      await gateway.intro(instant, { text, client_id: introDraft.current.id });
       setFeed((old) => old.filter((p) => p.id !== instant.id));
       await spent("instant");
       setInstant(null);
@@ -470,34 +242,11 @@ export function DatingHub({
       const text = message.trim();
       if (!messageDraft.current || messageDraft.current.text !== text)
         messageDraft.current = { text, id: crypto.randomUUID() };
-      if (preview) {
-        const m = {
-          id: Date.now(),
-          text,
-          mine: true,
-          created_at: new Date().toISOString(),
-        };
-        demoMessages.current[selected.id] = [
-          ...(demoMessages.current[selected.id] || []),
-          m,
-        ];
-        setMessages([...demoMessages.current[selected.id]]);
-        demoChats.current = demoChats.current.map((c) =>
-          c.id === selected.id ? { ...c, last_message: text } : c,
-        );
-      } else {
-        await request(`/chats/${selected.id}/messages`, "POST", {
-          text,
-          client_id: messageDraft.current.id,
-        });
-        const r = await request(
-          `/chats/${selected.id}/messages?after=${messages.at(-1)?.id || 0}`,
-        );
-        setMessages((old) => {
-          const ids = new Set(old.map((m) => m.id));
-          return [...old, ...r.items.filter((m: Message) => !ids.has(m.id))];
-        });
-      }
+      await gateway.send(selected.id, {
+        text,
+        client_id: messageDraft.current.id,
+      });
+      await refreshMessages();
       setMessage("");
       messageDraft.current = null;
     });
@@ -505,23 +254,14 @@ export function DatingHub({
   async function accept() {
     if (!selected) return;
     await work(async () => {
-      if (preview) {
-        demoChats.current = demoChats.current.map((c) =>
-          c.id === selected.id ? { ...c, accepted: true } : c,
-        );
-      } else await request(`/chats/${selected.id}/accept`, "POST");
+      await gateway.accept(selected.id);
       setSelected({ ...selected, accepted: true });
       await loadChats();
     });
   }
   async function block(target: Person) {
     await work(async () => {
-      if (preview) {
-        demoBlocked.current.add(target.id);
-        demoChats.current = demoChats.current.filter(
-          (c) => c.person.id !== target.id,
-        );
-      } else await request(`/people/${target.id}/block`, "POST");
+      await gateway.block(target);
       setFeed((old) => old.filter((p) => p.id !== target.id));
       setLikes((old) => old.filter((l) => l.person.id !== target.id));
       setChats((old) => old.filter((c) => c.person.id !== target.id));
@@ -531,19 +271,31 @@ export function DatingHub({
     });
   }
   async function previousMessages() {
-    if (!selected || !messages.length) return;
-    await work(async () => {
-      const r = await request(
-        `/chats/${selected.id}/messages?before=${messages[0].id}`,
-      );
-      setMessages((old) => [...r.items, ...old]);
-      setOlder(r.has_more);
-    });
+    await work(loadPrevious);
   }
   const hidden = active === "hidden";
   const photoCount = person ? (person.demoColor ? 3 : person.photos.length) : 0;
+  const { photoIndex, setPhotoIndex } = usePhotoCarousel(
+    person?.id,
+    photoCount,
+  );
+  const { drag, handlers } = useSwipeGesture(person?.id, busy, (kind) => {
+    if (person) void react(person, kind);
+  });
   return (
     <main className="dating-hub" hidden={hidden}>
+      {clubError && (
+        <p className="error" role="alert">
+          {clubError}{" "}
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => void refreshClub()}
+          >
+            Проверить Club снова
+          </button>
+        </p>
+      )}
       {active === "profile" && (
         <button className="club-entry" onClick={() => setClubOpen(true)}>
           <strong>MSMA CLUB</strong>
@@ -588,42 +340,7 @@ export function DatingHub({
                 style={{
                   transform: `translateX(${drag}px) rotate(${drag / 25}deg)`,
                 }}
-                onPointerDown={(e) => {
-                  if (busy || (e.target as HTMLElement).closest("button"))
-                    return;
-                  gesture.current = {
-                    x: e.clientX,
-                    y: e.clientY,
-                    id: e.pointerId,
-                  };
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                }}
-                onPointerMove={(e) => {
-                  const g = gesture.current;
-                  if (!g) return;
-                  const dx = e.clientX - g.x,
-                    dy = e.clientY - g.y;
-                  if (Math.abs(dy) > Math.abs(dx) && Math.abs(dx) < 20) {
-                    gesture.current = null;
-                    setDrag(0);
-                    return;
-                  }
-                  setDrag(Math.max(-160, Math.min(160, dx)));
-                }}
-                onPointerUp={(e) => {
-                  const g = gesture.current;
-                  gesture.current = null;
-                  setDrag(0);
-                  if (!g) return;
-                  const dx = e.clientX - g.x,
-                    dy = e.clientY - g.y;
-                  if (Math.abs(dx) > 85 && Math.abs(dx) > Math.abs(dy) * 1.2)
-                    void react(person, dx > 0 ? "like" : "pass");
-                }}
-                onPointerCancel={() => {
-                  gesture.current = null;
-                  setDrag(0);
-                }}
+                {...handlers}
               >
                 <Portrait person={person} index={photoIndex} />
                 {photoCount > 1 && (
@@ -681,16 +398,8 @@ export function DatingHub({
                   </h2>
                   <p>{person.university_name}</p>
                   <span>
-                    {
-                      (
-                        {
-                          bachelor: "Бакалавриат",
-                          master: "Магистратура",
-                          specialist: "Специалитет",
-                        } as Record<string, string>
-                      )[person.study_level]
-                    }{" "}
-                    · {person.course} курс
+                    {levels[person.study_level as Level]?.label} ·{" "}
+                    {person.course} курс
                   </span>
                 </div>
               </article>
@@ -783,11 +492,11 @@ export function DatingHub({
                   className="secondary"
                   disabled={busy}
                   onClick={() => {
-                    demoSwipes.current = [];
-                    demoChats.current = [];
-                    demoMessages.current = {};
-                    demoBlocked.current.clear();
-                    setFeed([...demoPeople]);
+                    const fresh = createDemoGateway();
+                    setGateway(fresh);
+                    void work(async () =>
+                      setFeed((await fresh.feed()).profiles),
+                    );
                     setChats([]);
                     setLikes([]);
                     setUndoAvailable(false);
@@ -808,7 +517,9 @@ export function DatingHub({
             <h1>Лайки</h1>
             <Heart size={23} />
           </div>
-          {!club.active ? (
+          {!clubReady ? (
+            <p role="status">Проверяем доступ к лайкам…</p>
+          ) : !club.active ? (
             <LikesLocked onOpen={() => setClubOpen(true)} />
           ) : (
             <>

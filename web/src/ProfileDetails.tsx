@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import languages from "../../src/campus/data/languages.json";
 import venues from "../../src/campus/data/venues.json";
-import { normalize } from "./universities";
+import { matchesSearch } from "./shared/search";
 export type Details = {
   languages: string[];
   zodiac: string | null;
@@ -97,13 +97,10 @@ function MultiSearch({
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const words = normalize(query).split(/\s+/).filter(Boolean);
   const matches = options.filter(
     (o) =>
       (filter === "all" || o.category === filter) &&
-      words.every((w) =>
-        normalize(`${o.name} ${o.aliases} ${o.area || ""}`).includes(w),
-      ),
+      matchesSearch(`${o.name} ${o.aliases} ${o.area || ""}`, query),
   );
   const toggle = (id: string) =>
     onChange(

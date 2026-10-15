@@ -1,14 +1,16 @@
 """Authenticated local photo storage for development; no public file URLs."""
 
+import logging
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, insert, select, update
 from starlette.concurrency import run_in_threadpool
 
+from campus.auth.dependencies import owner_dependency
 from campus.models import Profile, ProfilePhoto, User
 from campus.verification.service import status_for
 from campus.verification.storage import MAX_BYTES, LocalDocumentStore, sanitize_image
@@ -18,28 +20,61 @@ class PhotoOrder(BaseModel):
     ids: list[UUID] = Field(min_length=1, max_length=6)
 
 
+class PhotoSelection(BaseModel):
+    ids: list[UUID] = Field(max_length=6)
+    expected_ids: list[UUID] = Field(max_length=6)
+
+
 def photo_count(conn, user_id):
     return conn.execute(
         select(func.count()).select_from(ProfilePhoto).where(ProfilePhoto.user_id == user_id)
     ).scalar_one()
 
 
-def purge_photos(conn, settings, user_id):
-    store = LocalDocumentStore(settings.profile_photo_directory)
-    for photo_id in conn.execute(
-        select(ProfilePhoto.id).where(ProfilePhoto.user_id == user_id)
-    ).scalars():
-        store.delete(str(photo_id))
+def purge_photos(conn, user_id):
+    ids = list(
+        conn.execute(select(ProfilePhoto.id).where(ProfilePhoto.user_id == user_id)).scalars()
+    )
     conn.execute(delete(ProfilePhoto).where(ProfilePhoto.user_id == user_id))
+    return ids
+
+
+def delete_photo_files(settings, ids):
+    store = LocalDocumentStore(settings.profile_photo_directory)
+    for photo_id in ids:
+        try:
+            store.delete(str(photo_id))
+        except OSError:
+            # Metadata already committed; orphan cleanup will retry.
+            logging.getLogger(__name__).warning("Photo file cleanup deferred")
+
+
+def cleanup_photos(engine, settings):
+    """Recover files left by interrupted uploads or post-commit deletions."""
+    store = LocalDocumentStore(settings.profile_photo_directory)
+    cutoff = datetime.now(UTC).timestamp() - 48 * 3600
+    for path in store.directory.glob("*.jpg"):
+        try:
+            photo_id = UUID(path.stem)
+            if path.stat().st_mtime >= cutoff:
+                continue
+            with engine.connect() as conn:
+                referenced = conn.execute(
+                    select(ProfilePhoto.id).where(ProfilePhoto.id == photo_id)
+                ).scalar_one_or_none()
+            if referenced is None:
+                store.delete(str(photo_id))
+        except FileNotFoundError:
+            continue
+        except ValueError:
+            continue
 
 
 def build_photo_router(engine, settings, current_user):
     router = APIRouter()
     store = LocalDocumentStore(settings.profile_photo_directory)
 
-    def owner(authorization: str | None = Header(default=None)):
-        with engine.connect() as conn:
-            return current_user(conn, authorization)[0]
+    owner = owner_dependency(engine, current_user)
 
     def lock(conn, user_id):
         conn.execute(select(User.id).where(User.id == user_id).with_for_update()).one()
@@ -97,6 +132,34 @@ def build_photo_router(engine, settings, current_user):
             body.extend(chunk)
         return await run_in_threadpool(add_photo, user_id, bytes(body))
 
+    @router.put("/profile/photos", status_code=204)
+    def replace(value: PhotoSelection, user_id: Annotated[UUID, Depends(owner)]):
+        with engine.begin() as conn:
+            lock(conn, user_id)
+            own = set(
+                conn.execute(
+                    select(ProfilePhoto.id).where(ProfilePhoto.user_id == user_id)
+                ).scalars()
+            )
+            if set(value.expected_ids) != own:
+                raise HTTPException(409, "Photo list changed; reload first")
+            if len(set(value.ids)) != len(value.ids) or not set(value.ids) <= own:
+                raise HTTPException(422, "Choose only your photos without duplicates")
+            removed = own - set(value.ids)
+            if removed:
+                conn.execute(delete(ProfilePhoto).where(ProfilePhoto.id.in_(removed)))
+            for position, photo_id in enumerate(value.ids):
+                conn.execute(
+                    update(ProfilePhoto)
+                    .where(ProfilePhoto.id == photo_id)
+                    .values(position=position)
+                )
+            if not value.ids:
+                conn.execute(
+                    update(Profile).where(Profile.user_id == user_id).values(completed_at=None)
+                )
+        delete_photo_files(settings, removed)
+
     @router.get("/profile/photos/{photo_id}")
     def image(photo_id: UUID, user_id: Annotated[UUID, Depends(owner)]):
         with engine.connect() as conn:
@@ -131,7 +194,7 @@ def build_photo_router(engine, settings, current_user):
                 conn.execute(
                     update(Profile).where(Profile.user_id == user_id).values(completed_at=None)
                 )
-            store.delete(str(photo_id))
+        delete_photo_files(settings, [photo_id])
 
     @router.put("/profile/photos/order", status_code=204)
     def reorder(order: PhotoOrder, user_id: Annotated[UUID, Depends(owner)]):

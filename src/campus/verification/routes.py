@@ -1,21 +1,26 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
+from campus.auth.dependencies import owner_dependency
 from campus.models import User
-from campus.verification.service import invalidate, purge_user_documents, status_for, submit
+from campus.verification.service import (
+    delete_document_files,
+    invalidate,
+    purge_user_documents,
+    status_for,
+    submit,
+)
 from campus.verification.storage import MAX_BYTES
 
 
 def build_verification_router(engine, settings, current_user):
     router = APIRouter()
 
-    def owner(authorization: str | None = Header(default=None)):
-        with engine.connect() as connection:
-            return current_user(connection, authorization)[0]
+    owner = owner_dependency(engine, current_user)
 
     @router.get("/verification")
     def get_status(user_id: Annotated[UUID, Depends(owner)]):
@@ -42,6 +47,7 @@ def build_verification_router(engine, settings, current_user):
         with engine.begin() as connection:
             connection.execute(select(User.id).where(User.id == user_id).with_for_update()).one()
             invalidate(connection, user_id, "Заявка отозвана. Можно отправить новый документ.")
-            purge_user_documents(connection, settings, user_id)
+            keys = purge_user_documents(connection, user_id)
+        delete_document_files(settings, keys)
 
     return router

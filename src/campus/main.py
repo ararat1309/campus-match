@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from uuid import uuid4
@@ -16,6 +17,7 @@ from campus.auth.routes import build_router
 from campus.auth.telegram import InvalidTelegramData, TelegramUser, validate_init_data
 from campus.config import Settings
 from campus.db import make_engine
+from campus.profiles.photos import cleanup_photos
 from campus.verification.service import cleanup
 
 
@@ -38,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await asyncio.sleep(60)
                 try:
                     await asyncio.to_thread(cleanup, engine, settings)
+                    await asyncio.to_thread(cleanup_photos, engine, settings)
                 except (SQLAlchemyError, OSError):
                     logging.getLogger(__name__).warning(
                         "Document cleanup failed; retrying next minute"
@@ -69,7 +72,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def request_context(request, call_next):
         response = await call_next(request)
         response.headers["X-Request-ID"] = str(uuid4())
-        response.headers["Cache-Control"] = "no-store"
+        if (
+            request.method in {"GET", "HEAD"}
+            and response.status_code in {200, 304}
+            and re.fullmatch(r"/assets/[^/]+-[A-Za-z0-9_-]{8,}\.[a-z0-9]+", request.url.path)
+        ):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 

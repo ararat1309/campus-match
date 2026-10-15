@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
+from campus.auth.dependencies import owner_dependency
 from campus.billing.service import status
 from campus.models import ClubStyle, User
 
@@ -21,9 +22,7 @@ class StyleInput(BaseModel):
 def build_billing_router(engine, settings, current_user):
     router = APIRouter()
 
-    def owner(authorization: str | None = Header(default=None)):
-        with engine.connect() as conn:
-            return current_user(conn, authorization)[0]
+    owner = owner_dependency(engine, current_user)
 
     @router.get("/club")
     def club(actor: Annotated[UUID, Depends(owner)]):

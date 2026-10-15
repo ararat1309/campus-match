@@ -3,16 +3,15 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from factories import student
 from sqlalchemy import insert, select, update
-from test_dating import student
-from test_student_verification import verification_client  # noqa: F401
 
 from campus.billing.telegram import apply_update
 from campus.models import ClubGrant, ClubOrder, User
 
 
 @pytest.mark.integration
-def test_paywall_credits_and_atomic_retries(verification_client):  # noqa: F811
+def test_paywall_credits_and_atomic_retries(verification_client):
     client, engine, settings = verification_client
     a, aid, _ = student(client, engine, settings, premium=False)
     b, bid, _ = student(client, engine, settings, premium=False)
@@ -71,10 +70,10 @@ def test_paywall_credits_and_atomic_retries(verification_client):  # noqa: F811
 
 
 @pytest.mark.integration
-def test_plate_uniqueness_expiry_and_undo(verification_client):  # noqa: F811
+def test_plate_uniqueness_expiry_and_undo(verification_client):
     client, engine, settings = verification_client
-    a, aid, _ = student(client, engine, settings)
-    b, bid, _ = student(client, engine, settings)
+    a, aid, _ = student(client, engine, settings, premium=True)
+    b, bid, _ = student(client, engine, settings, premium=True)
     seed = uuid.uuid4().int
     letters = "АВЕКМНОРСТУХ"
     number = (
@@ -110,7 +109,7 @@ def test_plate_uniqueness_expiry_and_undo(verification_client):  # noqa: F811
 
 
 @pytest.mark.integration
-def test_payment_is_idempotent_validated_and_revocable(verification_client):  # noqa: F811
+def test_payment_is_idempotent_validated_and_revocable(verification_client):
     client, engine, settings = verification_client
     a, aid, _ = student(client, engine, settings, premium=False)
     oid = uuid.uuid4()
@@ -147,7 +146,7 @@ def test_payment_is_idempotent_validated_and_revocable(verification_client):  # 
 
 
 @pytest.mark.integration
-def test_last_credit_race_and_rejected_receipt(verification_client):  # noqa: F811
+def test_last_credit_race_and_rejected_receipt(verification_client):
     from fastapi import HTTPException
 
     client, engine, settings = verification_client

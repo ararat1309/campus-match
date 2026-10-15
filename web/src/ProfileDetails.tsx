@@ -79,6 +79,7 @@ type Option = {
   flag?: string;
   area?: string;
   category?: string;
+  active?: boolean;
 };
 function MultiSearch({
   label,
@@ -99,6 +100,7 @@ function MultiSearch({
   const [filter, setFilter] = useState("all");
   const matches = options.filter(
     (o) =>
+      o.active !== false &&
       (filter === "all" || o.category === filter) &&
       matchesSearch(`${o.name} ${o.aliases} ${o.area || ""}`, query),
   );
@@ -157,6 +159,9 @@ function MultiSearch({
           ))}
         </div>
       )}
+      <p className="hint">
+        Найдено: {matches.length} · выбрано {value.length} из 15
+      </p>
       <div className="detail-results" aria-label={label}>
         {matches.map((o) => (
           <button
